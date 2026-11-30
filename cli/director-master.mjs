@@ -378,16 +378,17 @@ function mvCut() {
     cutGateInput.cuts=cuts;
   }
   const vocalMapPath=option('vocal-map','');
+  const hopsJson=option('hops-json','');
+  const cutHops=hopsJson?loadCutHops(hopsJson,'mv-cut --hops-json'):undefined;
   if(!cuts.length && !lyricsPath && vocalMapPath){
     const raw=loadJsonFile('vocal-map',vocalMapPath);
-    const planned=planVocalCoverageSegments({regions:regionsFromVocalMap(raw),durationSec:duration});
+    const planned=planVocalCoverageSegments({regions:regionsFromVocalMap(raw),durationSec:duration,hops:cutHops});
     if(!planned.ok) throw new Error(planned.reason);
     cuts=planned.cuts.filter((value)=>Number.isFinite(value)&&value>.25&&value<duration-.25).sort((a,b)=>a-b);
     autoNotes=planned.notes;
     cutGateInput.cuts=cuts;
   }
-  const hopsJson=option('hops-json','');
-  if(hopsJson) cutGateInput.hops=loadCutHops(hopsJson,'mv-cut --hops-json');
+  if(cutHops) cutGateInput.hops=cutHops;
   else if(!lyricsPath){
     let hops;
     try {
@@ -1021,6 +1022,8 @@ function mvVocalPlan() {
     const hopSecRaw = option('hop-sec', '');
     const hopOpts = hopSecRaw !== '' ? { hopSec: Number(hopSecRaw) } : {};
     input.regions = regionsFromEnergyHops(hops, hopOpts);
+    input.hops = hops;
+    if (hopOpts.hopSec) input.hopSec = hopOpts.hopSec;
     if (!Number.isFinite(input.durationSec)) {
       const hopSec = hopOpts.hopSec || 0.25;
       const last = Array.isArray(hops) && hops.length ? hops[hops.length - 1] : null;

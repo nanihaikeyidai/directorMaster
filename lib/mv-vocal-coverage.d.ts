@@ -3,6 +3,8 @@ import type { LyricSegmentPlan, PlannedLyricSegment } from "./mv-lyric-segments.
 
 export const DEFAULT_MAX_SEGMENT_SEC: number;
 export const DEFAULT_MIN_INSTRUMENTAL_SEC: number;
+export const DEFAULT_MIN_PROMINENCE_DB: number;
+export const DEFAULT_MIN_SNAP_SEC: number;
 
 export type VocalCoverageRegion = {
   start: number;
@@ -11,7 +13,7 @@ export type VocalCoverageRegion = {
 };
 
 export type PlannedVocalSegment = PlannedLyricSegment & {
-  cutReason?: "instrumental-gap" | "vocal-pack" | "max-duration";
+  cutReason?: "instrumental-gap" | "vocal-pack" | "max-duration" | "breath-snap";
 };
 
 export type VocalCoveragePlan = Omit<LyricSegmentPlan, "segments"> & {
@@ -29,6 +31,19 @@ export function regionsFromEnergyHops(
   opts?: { hopSec?: number; isVocal?: (hop: EnergyHop) => boolean; rmsFloor?: number; midFloor?: number; midMinusBassMin?: number },
 ): VocalCoverageRegion[];
 
+export function findBreathPoints(
+  hops?: EnergyHop[],
+  opts?: {
+    hopSec?: number;
+    minProminenceDb?: number;
+    minInstrumentalSec?: number;
+    isVocal?: (hop: EnergyHop) => boolean;
+    rmsFloor?: number;
+    midFloor?: number;
+    midMinusBassMin?: number;
+  },
+): number[];
+
 export function planVocalCoverageSegments(input?: {
   regions?: VocalCoverageRegion[] | { regions?: VocalCoverageRegion[] };
   map?: { duration?: number; durationSec?: number; regions?: VocalCoverageRegion[] };
@@ -36,4 +51,9 @@ export function planVocalCoverageSegments(input?: {
   duration?: number;
   maxSegmentSec?: number;
   minInstrumentalSec?: number;
+  breathPoints?: number[];
+  hops?: EnergyHop[];
+  hopSec?: number;
+  minProminenceDb?: number;
+  minSnapSec?: number;
 }): VocalCoveragePlan;

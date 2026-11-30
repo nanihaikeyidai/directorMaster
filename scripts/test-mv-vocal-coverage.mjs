@@ -9,6 +9,7 @@ import {
   DEFAULT_MAX_SEGMENT_SEC,
   DEFAULT_MIN_INSTRUMENTAL_SEC,
   planVocalCoverageSegments,
+  findBreathPoints,
   regionsFromEnergyHops,
   regionsFromVocalMap,
 } from '../lib/mv-vocal-coverage.mjs';
@@ -190,4 +191,114 @@ assert.match(closedMouthNote.direction, /不对歌手脸/);
   }
 }
 
+
+
+function makeSteadyVocalHops(durationSec, hopSec = 0.25, quietRanges = []) {
+  const hops = [];
+  for (let t = 0; t < durationSec - 1e-9; t += hopSec) {
+    const quiet = quietRanges.some((range) => t >= range[0] - 1e-9 && t < range[1] - 1e-9);
+    hops.push({
+      t: Number(t.toFixed(3)),
+      rmsDb: quiet ? -24 : -8,
+      midDb: quiet ? -24 : -10,
+      bassDb: -30,
+    });
+  }
+  return hops;
+}
+
+// findBreathPoints marks the end of a prominent quiet trough.
+{
+  const hops = makeSteadyVocalHops(20, 0.25, [[13.5, 14.25]]);
+  const points = findBreathPoints(hops, { hopSec: 0.25 });
+  assert.ok(points.some((t) => Math.abs(t - 14.25) < 0.26), 'expected a breath point near 14.25, got ' + points.join(','));
+}
+
+// Explicit breath points snap long vocals inside the 15s cap; later point wins.
+{
+  const planned = planVocalCoverageSegments({
+    durationSec: 40,
+    regions: [{ start: 0, end: 40, vocal: true }],
+    breathPoints: [8.0, 14.2, 15.4, 28.8],
+  });
+  assert.equal(planned.ok, true);
+  assert.equal(planned.segments[0].end, 14.2);
+  assert.equal(planned.segments[0].cutReason, 'breath-snap');
+  assert.equal(planned.segments[1].end, 28.8);
+  assert.equal(planned.segments[1].cutReason, 'breath-snap');
+  assert.equal(planned.segments[2].end, 40);
+  assert.ok(!planned.cuts.includes(15));
+  assert.ok(!planned.cuts.includes(15.4), 'breath after the cap must be ignored');
+  assert.ok(planned.segments.every((seg) => seg.duration <= 15 + 1e-6));
+}
+
+// Breath earlier than minSnapSec (default 4) is ignored; fall back to hard cap.
+{
+  const planned = planVocalCoverageSegments({
+    durationSec: 20,
+    regions: [{ start: 0, end: 20, vocal: true }],
+    breathPoints: [3.0],
+  });
+  assert.equal(planned.ok, true);
+  assert.equal(planned.segments[0].end, 15);
+  assert.equal(planned.segments[0].cutReason, 'max-duration');
+}
+
+// No breath points: existing hard-cap behavior is unchanged.
+{
+  const planned = planVocalCoverageSegments({
+    durationSec: 40,
+    regions: [{ start: 0, end: 40, vocal: true }],
+    breathPoints: [],
+  });
+  assert.deepEqual(planned.cuts, [15, 30]);
+  assert.equal(planned.segments[0].cutReason, 'max-duration');
+}
+
+// hops passed to the planner auto-extract breath points.
+{
+  const hops = makeSteadyVocalHops(40, 0.25, [[13.5, 14.25], [28.0, 28.75]]);
+  const planned = planVocalCoverageSegments({
+    durationSec: 40,
+    regions: [{ start: 0, end: 40, vocal: true }],
+    hops,
+    hopSec: 0.25,
+  });
+  assert.equal(planned.ok, true);
+  assert.equal(planned.segments[0].cutReason, 'breath-snap');
+  assert.ok(Math.abs(planned.segments[0].end - 14.25) < 0.26);
+  assert.equal(planned.segments[1].cutReason, 'breath-snap');
+  assert.ok(Math.abs(planned.segments[1].end - 28.75) < 0.26);
+}
+
+// Camilla map without hops stays on the previous 18-segment plan.
+{
+  const regions = regionsFromVocalMap(camillaMap);
+  const planned = planVocalCoverageSegments({
+    regions,
+    durationSec: camillaMap.duration,
+  });
+  assert.equal(planned.segments.length, 18);
+}
+
+// CLI --hops-json snaps instead of hard-cutting at 15.
+{
+  const dir = mkdtempSync(path.join(tmpdir(), 'mv-vocal-breath-snap-'));
+  try {
+    const hopsPath = path.join(dir, 'hops.json');
+    const hops = makeSteadyVocalHops(40, 0.25, [[13.5, 14.25], [28.0, 28.75]]);
+    writeFileSync(hopsPath, JSON.stringify({ duration: 40, hops }));
+    const run = runCli(['mv-vocal-plan', '--hops-json', hopsPath, '--duration', '40', '--json']);
+    assert.equal(run.status, 0, run.stderr || run.stdout);
+    const json = JSON.parse(run.stdout);
+    assert.equal(json.ok, true);
+    assert.equal(json.segments[0].cutReason, 'breath-snap');
+    assert.ok(Math.abs(json.segments[0].end - 14.25) < 0.26);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+
 console.log('test-mv-vocal-coverage: ok');
+
