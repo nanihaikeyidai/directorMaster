@@ -1,3 +1,21 @@
+# 2026-12-01 00:00 Asia/Shanghai — 超长人声切段贴近呼吸点
+
+**模块**：MV / 口型流程优化。11/29 已能按人声/伴奏覆盖切段，但连续人声超过 15 秒、人声图里又没有 ≥2 秒空隙时，仍在 15.000 / 30.000 处硬切。这和「切点只落在乐句/句尾、呼吸或空白处，禁止按固定秒数硬切」不符；卡米拉 81.73–139.94s（约 58 秒）就会被切成整 15 秒块。11/29 笔记已把「在 15s 上限内尽量落在更靠近呼吸点」列为后续。本夜补这一块。无新曲风。11/30 没有代码迭代（仅有一条已失败的梅林远景/整首定时任务）。
+
+**验收标准**：见 docs/superpowers/specs/2026-12-01-mv-vocal-breath-snap-design.md（findBreathPoints 从能量 hops 取突出安静谷的结束时刻，以及短于 2 秒的非人声空隙终点；planVocalCoverageSegments 在必须按上限切开时，于 (packStart+minSnapSec, packStart+maxSegmentSec] 内取最晚呼吸点，cutReason 为 breath-snap；没有候选则仍硬切并标 max-duration；不传 breathPoints/hops 时行为与 11/29 完全一致；CLI mv-vocal-plan --hops-json 与 mv-cut --vocal-map 同时提供 --hops-json 时传入 hops；库不引入 node:）。
+
+**完成**
+- lib/mv-vocal-coverage.mjs：findBreathPoints、规划器贴呼吸点（默认 minSnapSec=4、minProminenceDb=6）
+- cutReason 增加 breath-snap；d.ts 同步
+- CLI mv-vocal-plan / mv-cut 把 hops 传给规划器
+- 测试 scripts/test-mv-vocal-coverage.mjs 扩展已接入 npm test
+
+**验证**：npm test 全绿（exit 0），含扩展后的 test-mv-vocal-coverage。无呼吸点时卡米拉夹具仍是 18 段；40 秒纯人声硬切 15/30 的既有断言不变。合成 hops 在 14.25 / 28.75 处有能量谷时，切点贴到这两处而不是 15/30。
+
+**15s 口型试片**：今晚**跳过**，0 积分消耗。人声与近脸门禁仍可沿用已验证的卡米拉源曲 176–186s 摘录（10.00s，活跃比 0.425）+ 泳装 ref-crop 近脸，提示词已是 folk-solo v4。只读查询 RunningHub NORMAL 钱包 remainPoint=57.56（remainCoins=0，remainMoney=-0.0130），低于口型预检 10s 门槛 103 积分，未上传、未创建任务。余额与 11/26 试片后至 11/29 预检时一致。本夜未改走梅林本地试片：11/29 凌晨用户曾要求先不要停掉当时占用显卡的进程，完整 SelfLift 重跑改期；11/30 01:00 的「远景样片 + SelfLift 整首重跑」定时任务已失败（01:07），原因尚未在本夜排查。为避免在情况不明时启动 ComfyUI 占卡，本夜只做了仓库迭代。
+
+**下一晚**：钱包达到 103 积分后再用 v4 提示词跑同一 10s 人声窗，检查话筒支架是否还出现，并用 mv-lipsync-qc 记录近脸覆盖；用卡米拉能量 hops 重跑 81.73–139.94s 这一段超长人声，确认呼吸点是否把 15s 硬切拆开，供梅林整首重跑使用；排查并视情况重试 11/30 未完成的远景小脸样片与 18 段 SelfLift 整首（显卡空闲、凌晨再跑）；可选：MV 页导入 vocal-map；open PR 合并卫生仍在（11/15 起分支多为 compare 链接）。
+
 # 2026-11-29 00:00 Asia/Shanghai — 按人声/伴奏覆盖自动切段（无人声闭口）
 
 **模块**：MV / 口型流程优化。11/28 梅林 SelfLift 三段成片被用户否决：切点按显存而不是人声/伴奏划分，口型对不上原曲，而且没有人声时嘴巴还在动。仓库已有按歌词句界分段的 planLyricPhraseSegments，但没有完整歌词、只有人声活跃图时，无法排出「人声近景对口型 / 伴奏远景闭口不对脸」的切段。本夜补这一块。无新曲风。
