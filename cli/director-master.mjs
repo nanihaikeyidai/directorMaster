@@ -1058,6 +1058,9 @@ function mvLipsyncQc() {
   if (minRatio !== '') input.minCloseUpRatio = Number(minRatio);
   const minFrames = option('min-frames', '');
   if (minFrames !== '') input.minFrames = Number(minFrames);
+  const minClosed = option('min-closed-ratio', '');
+  if (minClosed !== '') input.minClosedMouthRatio = Number(minClosed);
+  if (flag('require-mouth')) input.requireMouthMetrics = true;
   return planLipsyncQc(input);
 }
 
@@ -1066,11 +1069,17 @@ function printMvLipsyncQc(plan) {
     console.log(JSON.stringify(plan, null, 2));
     return;
   }
-  console.log(plan.ok ? '口型试片近脸 QC：通过' : '口型试片近脸 QC：未通过');
+  const title = plan.purpose === 'instrumental' ? '口型试片闭口 QC' : '口型试片近脸 QC';
+  console.log(plan.ok ? title + '：通过' : title + '：未通过');
   console.log('理由：' + plan.reason);
   if (plan.code) console.log('代码：' + plan.code);
   console.log('目的：' + plan.purpose);
   console.log('近脸：' + plan.closeUpCount + '/' + plan.frameCount + '（占比 ' + Number(plan.closeUpRatio).toFixed(2) + '，门槛 ' + plan.minCloseUpRatio + '）');
+  if (plan.closedMouthCount != null) {
+    const closedRatio = Number(plan.closedMouthRatio || 0).toFixed(2);
+    const mouthNote = plan.mouthCheck === 'skipped' ? '未检查' : ('门槛 ' + plan.minClosedMouthRatio);
+    console.log('闭口：' + plan.closedMouthCount + '/' + plan.frameCount + '（占比 ' + closedRatio + '，' + mouthNote + '）');
+  }
 }
 
 function mvLipsyncFinalize() {

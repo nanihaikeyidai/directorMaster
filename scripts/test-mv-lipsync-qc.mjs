@@ -7,7 +7,10 @@ import { fileURLToPath } from 'node:url';
 import {
   DEFAULT_LIPSYNC_QC_MIN_CLOSEUP_RATIO,
   DEFAULT_LIPSYNC_QC_MIN_FRAMES,
+  DEFAULT_LIPSYNC_QC_MIN_CLOSED_MOUTH_RATIO,
+  DEFAULT_LIPSYNC_QC_MOUTH_OPEN_RATIO_MAX,
   assessOutputFrameCloseUp,
+  assessOutputFrameMouth,
   planLipsyncQc,
 } from '../lib/mv-lipsync-qc.mjs';
 
@@ -28,10 +31,20 @@ function closeFrame(tSec, extra = {}) {
   return { tSec, width: 1280, height: 736, faceHeightRatio: 0.4, ...extra };
 }
 
+function wideClosed(tSec, extra = {}) {
+  return { tSec, width: 1920, height: 1080, faceHeightRatio: 0.05, mouthClosed: true, ...extra };
+}
+
+function wideOpen(tSec, extra = {}) {
+  return { tSec, width: 1920, height: 1080, faceHeightRatio: 0.05, mouthOpen: true, ...extra };
+}
+
 // --- defaults ---
 {
   assert.equal(DEFAULT_LIPSYNC_QC_MIN_CLOSEUP_RATIO, 0.6);
   assert.equal(DEFAULT_LIPSYNC_QC_MIN_FRAMES, 3);
+  assert.equal(DEFAULT_LIPSYNC_QC_MIN_CLOSED_MOUTH_RATIO, 0.8);
+  assert.equal(DEFAULT_LIPSYNC_QC_MOUTH_OPEN_RATIO_MAX, 0.25);
 }
 
 // --- output frame: ignore path close-up hints; require geometry ---
@@ -81,6 +94,51 @@ function closeFrame(tSec, extra = {}) {
   assert.equal(invalid.ok, false);
 }
 
+// --- mouth: ignore path hints; require explicit signals; conflicts are open ---
+{
+  const namedOnly = assessOutputFrameMouth({
+    path: '/out/closed-mouth-闭口-instrumental.png',
+    width: 1920,
+    height: 1080,
+  });
+  assert.equal(namedOnly.known, false);
+  assert.equal(namedOnly.closed, false);
+  assert.equal(namedOnly.ok, false);
+  assert.match(namedOnly.reason, /缺失|未知|没有/);
+
+  const closedBool = assessOutputFrameMouth({ mouthClosed: true });
+  assert.equal(closedBool.known, true);
+  assert.equal(closedBool.closed, true);
+  assert.equal(closedBool.ok, true);
+
+  const closedAlias = assessOutputFrameMouth({ mouthClosed: '闭口' });
+  assert.equal(closedAlias.ok, true);
+  assert.equal(closedAlias.closed, true);
+
+  const openBool = assessOutputFrameMouth({ mouthOpen: true });
+  assert.equal(openBool.known, true);
+  assert.equal(openBool.closed, false);
+  assert.equal(openBool.ok, false);
+
+  const closedByRatio = assessOutputFrameMouth({ mouthOpenRatio: 0.25 });
+  assert.equal(closedByRatio.closed, true);
+  assert.equal(closedByRatio.ok, true);
+
+  const openByRatio = assessOutputFrameMouth({ mouthOpenRatio: 0.26 });
+  assert.equal(openByRatio.closed, false);
+  assert.equal(openByRatio.ok, false);
+
+  const conflict = assessOutputFrameMouth({ mouthClosed: true, mouthOpen: true });
+  assert.equal(conflict.known, true);
+  assert.equal(conflict.closed, false);
+  assert.equal(conflict.ok, false);
+  assert.match(conflict.reason, /开口|冲突/);
+
+  const conflictRatio = assessOutputFrameMouth({ mouthClosed: true, mouthOpenRatio: 0.9 });
+  assert.equal(conflictRatio.closed, false);
+  assert.equal(conflictRatio.known, true);
+}
+
 // --- missing / too few frames ---
 {
   const empty = planLipsyncQc();
@@ -126,7 +184,7 @@ function closeFrame(tSec, extra = {}) {
   assert.match(report.reason, /覆盖|中景|近脸/);
 }
 
-// --- instrumental does not require close-ups ---
+// --- instrumental does not require close-ups; no mouth metrics skips mouth check ---
 {
   const frames = Array.from({ length: 5 }, (_, i) => ({
     tSec: i,
@@ -138,7 +196,77 @@ function closeFrame(tSec, extra = {}) {
   assert.equal(report.ok, true);
   assert.equal(report.purpose, 'instrumental');
   assert.equal(report.closeUpCount, 0);
-  assert.match(report.reason, /伴奏|无人声|不要求/);
+  assert.equal(report.mouthKnownCount, 0);
+  assert.equal(report.mouthCheck, 'skipped');
+  assert.match(report.reason, /伴奏|无人声|不要求|未检查|闭口/);
+}
+
+// --- vocal open mouth still only checks close-up coverage ---
+{
+  const frames = Array.from({ length: 5 }, (_, i) => closeFrame(i, { mouthOpen: true }));
+  const report = planLipsyncQc({ frames, purpose: 'vocal' });
+  assert.equal(report.ok, true);
+  assert.equal(report.purpose, 'vocal');
+  assert.equal(report.closeUpCount, 5);
+  assert.equal(report.closedMouthCount, 0);
+  assert.equal(report.mouthKnownCount, 5);
+}
+
+// --- instrumental closed-mouth coverage passes ---
+{
+  const frames = [
+    wideClosed(0), wideClosed(1), wideClosed(2), wideClosed(3),
+    wideOpen(4),
+  ];
+  const report = planLipsyncQc({ frames, purpose: 'instrumental' });
+  assert.equal(report.ok, true);
+  assert.equal(report.mouthCheck, 'checked');
+  assert.equal(report.closedMouthCount, 4);
+  assert.equal(report.mouthKnownCount, 5);
+  assert.equal(report.closedMouthRatio, 0.8);
+  assert.equal(report.minClosedMouthRatio, 0.8);
+  assert.equal(report.code, undefined);
+  assert.match(report.reason, /闭口/);
+  assert.equal(report.frames[0].mouth.closed, true);
+  assert.equal(report.frames[4].mouth.closed, false);
+}
+
+// --- instrumental singing mouth fails ---
+{
+  const frames = [
+    wideClosed(0), wideClosed(1),
+    wideOpen(2), wideOpen(3), wideOpen(4),
+  ];
+  const report = planLipsyncQc({ frames, purpose: 'instrumental' });
+  assert.equal(report.ok, false);
+  assert.equal(report.code, 'OPEN_MOUTH_ON_INSTRUMENTAL');
+  assert.equal(report.closedMouthCount, 2);
+  assert.equal(report.closedMouthRatio, 0.4);
+  assert.match(report.reason, /开口|闭口|演唱|无人声|伴奏/);
+}
+
+// --- partial mouth metrics below minFrames fail ---
+{
+  const frames = [
+    wideClosed(0),
+    { tSec: 1, width: 1920, height: 1080, faceHeightRatio: 0.05 },
+    { tSec: 2, width: 1920, height: 1080, faceHeightRatio: 0.05 },
+    { tSec: 3, width: 1920, height: 1080, faceHeightRatio: 0.05 },
+    { tSec: 4, width: 1920, height: 1080, faceHeightRatio: 0.05 },
+  ];
+  const report = planLipsyncQc({ frames, purpose: 'instrumental' });
+  assert.equal(report.ok, false);
+  assert.equal(report.code, 'MISSING_MOUTH_METRICS');
+  assert.equal(report.mouthKnownCount, 1);
+}
+
+// --- requireMouthMetrics fails when instrumental has no mouth signals ---
+{
+  const frames = Array.from({ length: 5 }, (_, i) => midFrame(i));
+  const report = planLipsyncQc({ frames, purpose: 'instrumental', requireMouthMetrics: true });
+  assert.equal(report.ok, false);
+  assert.equal(report.code, 'MISSING_MOUTH_METRICS');
+  assert.match(report.reason, /嘴巴|闭口|指标/);
 }
 
 // --- CLI ---
@@ -147,6 +275,9 @@ function closeFrame(tSec, extra = {}) {
   try {
     const passPath = path.join(dir, 'pass.json');
     const failPath = path.join(dir, 'fail.json');
+    const closedPath = path.join(dir, 'closed.json');
+    const openPath = path.join(dir, 'open.json');
+    const skipPath = path.join(dir, 'skip-instrumental.json');
     writeFileSync(passPath, JSON.stringify({
       frames: [
         closeFrame(0), closeFrame(1), closeFrame(2),
@@ -156,6 +287,17 @@ function closeFrame(tSec, extra = {}) {
     }));
     writeFileSync(failPath, JSON.stringify({
       frames: Array.from({ length: 10 }, (_, i) => midFrame(i)),
+    }));
+    writeFileSync(closedPath, JSON.stringify({
+      purpose: 'instrumental',
+      frames: [wideClosed(0), wideClosed(1), wideClosed(2), wideClosed(3), wideOpen(4)],
+    }));
+    writeFileSync(openPath, JSON.stringify({
+      purpose: 'instrumental',
+      frames: [wideClosed(0), wideClosed(1), wideOpen(2), wideOpen(3), wideOpen(4)],
+    }));
+    writeFileSync(skipPath, JSON.stringify({
+      frames: Array.from({ length: 5 }, (_, i) => midFrame(i)),
     }));
 
     const missing = runCli(['mv-lipsync-qc', '--json']);
@@ -172,6 +314,24 @@ function closeFrame(tSec, extra = {}) {
     const badJson = JSON.parse(badRun.stdout);
     assert.equal(badJson.ok, false);
     assert.equal(badJson.code, 'LOW_CLOSEUP_COVERAGE');
+
+    const closedRun = runCli(['mv-lipsync-qc', '--frames-json', closedPath, '--json']);
+    assert.equal(closedRun.status, 0, closedRun.stderr || closedRun.stdout);
+    const closedJson = JSON.parse(closedRun.stdout);
+    assert.equal(closedJson.ok, true);
+    assert.equal(closedJson.purpose, 'instrumental');
+    assert.equal(closedJson.closedMouthCount, 4);
+
+    const openRun = runCli(['mv-lipsync-qc', '--frames-json', openPath, '--purpose', 'instrumental', '--json']);
+    assert.equal(openRun.status, 1);
+    const openJson = JSON.parse(openRun.stdout);
+    assert.equal(openJson.ok, false);
+    assert.equal(openJson.code, 'OPEN_MOUTH_ON_INSTRUMENTAL');
+
+    const requireRun = runCli(['mv-lipsync-qc', '--frames-json', skipPath, '--purpose', 'instrumental', '--require-mouth', '--json']);
+    assert.equal(requireRun.status, 1);
+    const requireJson = JSON.parse(requireRun.stdout);
+    assert.equal(requireJson.code, 'MISSING_MOUTH_METRICS');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
