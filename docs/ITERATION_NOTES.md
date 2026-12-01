@@ -1,3 +1,24 @@
+# 2026-12-02 00:00 Asia/Shanghai — 伴奏/无人声成片闭口 QC
+
+**模块**：MV / 口型流程优化。11/28 的 planLipsyncQc 对人声检查近脸覆盖，对伴奏只放宽「不要求近脸」，只要帧数足够就通过。用户 11/28 否决 SelfLift 三段成片的原因之一是没人声时嘴巴还在动；11/29 已在切段和提示词里写上闭口、不对脸约束，12/01 也按 18 段人声/伴奏重跑了整首并封装原曲，但成片侧仍不能把「伴奏段还在做演唱口型」判为不合格。本夜补这一块。无新曲风。
+
+**验收标准**：见 docs/superpowers/specs/2026-12-02-mv-lipsync-closed-mouth-design.md（assessOutputFrameMouth 只认 mouthClosed / mouthOpen / mouthOpenRatio，忽略路径里的闭口提示，冲突信号从严判开口；伴奏段在有足够嘴巴指标时要求闭口占比 ≥ 0.8，否则 OPEN_MOUTH_ON_INSTRUMENTAL；完全未提供指标且未开 --require-mouth 时保持 11/28 兼容并标记 mouthCheck=skipped；人声路径仍只检查近脸；库不引入 node:）。
+
+**完成**
+- lib/mv-lipsync-qc.mjs：assessOutputFrameMouth；planLipsyncQc 增加 closedMouthCount / mouthKnownCount / closedMouthRatio，以及 MISSING_MOUTH_METRICS、OPEN_MOUTH_ON_INSTRUMENTAL
+- 默认 minClosedMouthRatio=0.8、mouthOpenRatio ≤ 0.25 视为闭口；可选 requireMouthMetrics
+- CLI mv-lipsync-qc 增加 --min-closed-ratio 与 --require-mouth
+- 测试 scripts/test-mv-lipsync-qc.mjs 扩展已接入 npm test
+- d.ts 同步
+
+**验证**：npm test 全绿（exit 0），含扩展后的 test-mv-lipsync-qc。既有「伴奏不要求近脸、且无嘴巴指标时通过」的用例保持绿色；开口伴奏帧会被拦住，人声开口不因此失败。
+
+**15s 口型试片**：今晚**跳过**，0 积分消耗。人声与近脸门禁仍可沿用已验证的卡米拉源曲 176–186s 摘录（10.00s，活跃比 0.425）+ 泳装 ref-crop 近脸，提示词已是 folk-solo v4。只读查询 RunningHub NORMAL 钱包 remainPoint=87.56（remainCoins=0，remainMoney=-0.0130），低于口型预检 10s 门槛 103 积分，未上传、未创建任务。余额较 11/26 试片后至 12/01 预检时的 57.56 增加了 30 积分，仍不够一次 10s 云端试片。梅林本机当前 disconnected，无法按「积分不足改走本地工作流」补跑，也未启动 ComfyUI。
+
+12/01 白天已把 H3 Flash 远景全身样片（7.0–17.1s，封装原曲）和 SelfLift 1124 十八段整首成片（223.4s，封装原曲）发给用户，待审片。那版整首仍使用 11/29 无呼吸点贴切的 18 段规划。
+
+**下一晚**：钱包达到 103 积分后再用 v4 提示词跑同一 10s 人声窗，检查话筒支架是否还出现，并用 mv-lipsync-qc 记录近脸覆盖；可用本夜闭口 QC 抽检 12/01 十八段成片的前奏/间奏/尾奏（需提供嘴巴开合指标；自动抽帧+开口估计仍未做）；可选把闭口 QC 接到 finalize / MV 页，或做 MV 页导入 vocal-map；用卡米拉真实 hops 重跑 81.73–139.94s 的 breath-snap 规划，供下次整首；open PR 合并卫生仍在（11/15 起分支多为 compare 链接）。
+
 # 2026-12-01 00:00 Asia/Shanghai — 超长人声切段贴近呼吸点
 
 **模块**：MV / 口型流程优化。11/29 已能按人声/伴奏覆盖切段，但连续人声超过 15 秒、人声图里又没有 ≥2 秒空隙时，仍在 15.000 / 30.000 处硬切。这和「切点只落在乐句/句尾、呼吸或空白处，禁止按固定秒数硬切」不符；卡米拉 81.73–139.94s（约 58 秒）就会被切成整 15 秒块。11/29 笔记已把「在 15s 上限内尽量落在更靠近呼吸点」列为后续。本夜补这一块。无新曲风。11/30 没有代码迭代（仅有一条已失败的梅林远景/整首定时任务）。

@@ -95,7 +95,9 @@
 - [x] 2026-11-27 禁止凭空生成话筒支架（sceneLockText + folk-solo/duo v4）
 - [x] 2026-11-28 口型试片成片近脸覆盖 QC（`planLipsyncQc` + CLI `mv-lipsync-qc`）
 - [x] 2026-11-29 按人声/伴奏覆盖自动切段 + 无人声闭口笔记（planVocalCoverageSegments + CLI mv-vocal-plan + mv-cut --vocal-map）
-- [ ] 下一晚：余额 57.56 不足云端试片，补积分后用 v4 复跑 10s 窗查话筒支架并用 mv-lipsync-qc 记覆盖；01:00 梅林重跑使用本夜 vocal-coverage 切段；可选写入 10s / 69.53 观测 / open PR 合并卫生
+- [x] 2026-12-01 超长人声切段贴近呼吸点（findBreathPoints + cutReason breath-snap；CLI mv-vocal-plan / mv-cut 传入 hops）
+- [x] 2026-12-02 伴奏/无人声成片闭口 QC（assessOutputFrameMouth + OPEN_MOUTH_ON_INSTRUMENTAL / MISSING_MOUTH_METRICS；CLI --min-closed-ratio / --require-mouth）
+- [ ] 下一晚：余额 87.56 仍低于 10s 门槛 103，补积分后用 v4 复跑 10s 窗查话筒支架并用 mv-lipsync-qc 记覆盖；可用闭口 QC 抽检 12/01 十八段前奏/间奏/尾奏（需嘴巴指标）；可选接到 finalize / MV 页 vocal-map，或用真实 hops 重跑 81.73–139.94s breath-snap；open PR 合并卫生
 
 
 ## 管理方式
@@ -110,4 +112,6 @@
 - [x] 2026-11-27 禁止凭空生成话筒支架（sceneLockText + folk-solo/duo v4）
 - [x] 2026-11-28 口型试片成片近脸覆盖 QC（`planLipsyncQc` + CLI `mv-lipsync-qc`）
 - [x] 2026-11-29 按人声/伴奏覆盖自动切段 + 无人声闭口笔记（planVocalCoverageSegments + CLI mv-vocal-plan + mv-cut --vocal-map）
-- [ ] 下一晚：余额 57.56 不足云端试片，补积分后用 v4 复跑 10s 窗查话筒支架并用 mv-lipsync-qc 记覆盖；01:00 梅林重跑使用本夜 vocal-coverage 切段；可选写入 10s / 69.53 观测 / open PR 合并卫生
+- [x] 2026-12-01 超长人声切段贴近呼吸点（findBreathPoints + cutReason breath-snap；CLI mv-vocal-plan / mv-cut 传入 hops）
+- [x] 2026-12-02 伴奏/无人声成片闭口 QC（assessOutputFrameMouth + OPEN_MOUTH_ON_INSTRUMENTAL / MISSING_MOUTH_METRICS；CLI --min-closed-ratio / --require-mouth）
+- [ ] 下一晚：余额 87.56 仍低于 10s 门槛 103，补积分后用 v4 复跑 10s 窗查话筒支架并用 mv-lipsync-qc 记覆盖；可用闭口 QC 抽检 12/01 十八段前奏/间奏/尾奏（需嘴巴指标）；可选接到 finalize / MV 页 vocal-map，或用真实 hops 重跑 81.73–139.94s breath-snap；open PR 合并卫生
