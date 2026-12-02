@@ -97,7 +97,8 @@
 - [x] 2026-11-29 按人声/伴奏覆盖自动切段 + 无人声闭口笔记（planVocalCoverageSegments + CLI mv-vocal-plan + mv-cut --vocal-map）
 - [x] 2026-12-01 超长人声切段贴近呼吸点（findBreathPoints + cutReason breath-snap；CLI mv-vocal-plan / mv-cut 传入 hops）
 - [x] 2026-12-02 伴奏/无人声成片闭口 QC（assessOutputFrameMouth + OPEN_MOUTH_ON_INSTRUMENTAL / MISSING_MOUTH_METRICS；CLI --min-closed-ratio / --require-mouth）
-- [ ] 下一晚：余额 87.56 仍低于 10s 门槛 103，补积分后用 v4 复跑 10s 窗查话筒支架并用 mv-lipsync-qc 记覆盖；可用闭口 QC 抽检 12/01 十八段前奏/间奏/尾奏（需嘴巴指标）；可选接到 finalize / MV 页 vocal-map，或用真实 hops 重跑 81.73–139.94s breath-snap；open PR 合并卫生
+- [x] 2026-12-03 成片自动抽帧与开口估计（estimateMouthFromRgba + planLipsyncQcFromRgbaFrames + CLI --video；全身块切头框，沙滩不吞脸，无头吉他特写不得把音孔当开口）
+- [ ] 下一晚：余额 87.56 仍低于 10s 门槛 103，补积分后用 v4 复跑 10s 窗查话筒支架并用 mv-lipsync-qc --video 记近脸与开口；闭口占比分母仍是全部抽帧，无人脸的演奏特写会把窗口比率拉低，可改为按 mouthKnownCount 计或只评估有脸帧；可选接到 finalize / MV 页，或用真实 hops 重跑 81.73–139.94s breath-snap；open PR 合并卫生
 
 
 ## 管理方式
@@ -114,4 +115,5 @@
 - [x] 2026-11-29 按人声/伴奏覆盖自动切段 + 无人声闭口笔记（planVocalCoverageSegments + CLI mv-vocal-plan + mv-cut --vocal-map）
 - [x] 2026-12-01 超长人声切段贴近呼吸点（findBreathPoints + cutReason breath-snap；CLI mv-vocal-plan / mv-cut 传入 hops）
 - [x] 2026-12-02 伴奏/无人声成片闭口 QC（assessOutputFrameMouth + OPEN_MOUTH_ON_INSTRUMENTAL / MISSING_MOUTH_METRICS；CLI --min-closed-ratio / --require-mouth）
-- [ ] 下一晚：余额 87.56 仍低于 10s 门槛 103，补积分后用 v4 复跑 10s 窗查话筒支架并用 mv-lipsync-qc 记覆盖；可用闭口 QC 抽检 12/01 十八段前奏/间奏/尾奏（需嘴巴指标）；可选接到 finalize / MV 页 vocal-map，或用真实 hops 重跑 81.73–139.94s breath-snap；open PR 合并卫生
+- [x] 2026-12-03 成片自动抽帧与开口估计（estimateMouthFromRgba + planLipsyncQcFromRgbaFrames + CLI --video；全身块切头框，沙滩不吞脸，无头吉他特写不得把音孔当开口）
+- [ ] 下一晚：余额 87.56 仍低于 10s 门槛 103，补积分后用 v4 复跑 10s 窗查话筒支架并用 mv-lipsync-qc --video 记近脸与开口；闭口占比分母仍是全部抽帧，无人脸的演奏特写会把窗口比率拉低，可改为按 mouthKnownCount 计或只评估有脸帧；可选接到 finalize / MV 页，或用真实 hops 重跑 81.73–139.94s breath-snap；open PR 合并卫生

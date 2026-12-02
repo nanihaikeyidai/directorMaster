@@ -1,3 +1,27 @@
+# 2026-12-03 00:00 Asia/Shanghai — 成片自动抽帧与开口估计
+
+**模块**：MV / 口型流程优化。12/02 的闭口 QC 已能在注入嘴巴指标后拦住「伴奏段还在做演唱口型」，但实际成片仍要人工提供 mouthOpenRatio；笔记写明自动抽帧+开口估计未做。本夜补这一块。无新曲风。
+
+**验收标准**：见 docs/superpowers/specs/2026-12-03-mv-lipsync-qc-estimate-design.md（estimateMouthFromRgba 从 RGBA 估计 mouthOpenRatio，完全开口分母为 max(12, faceHeight*0.2)；全身肤色块要切出头框，无头的胸腹/吉他特写不得把音孔判成开口；沙滩等高亮偏黄像素不算肤色；planLipsyncQcFromRgbaFrames 把估计接到既有 QC；parsePpmSequence + extractVideoRgbaFrames；CLI mv-lipsync-qc --video；估计库不引入 node:）。
+
+**完成**
+- lib/mv-lipsync-qc-estimate.mjs（+ d.ts）：estimateMouthFromRgba、planLipsyncQcFromRgbaFrames、parsePpmSequence、isSkinTone
+- lib/mv-lipsync-qc-extract.mjs（+ d.ts，仅 CLI/测试导入）：ffmpeg 按 fps 抽 PPM 再解析，可截 --ss / --duration
+- CLI mv-lipsync-qc 支持 --video / --fps / --ss / --duration，与 --frames-json 互斥
+- 测试 scripts/test-mv-lipsync-qc-estimate.mjs 已接入 npm test
+
+**验证**：npm test 全绿（exit 0），含新的 test-mv-lipsync-qc-estimate 与既有 test-mv-lipsync-qc。合成闭口/开口肖像、全身切头框、无头吉他音孔、沙滩背景小人脸，以及 CLI 对合成短片判 OPEN_MOUTH_ON_INSTRUMENTAL，均通过。
+
+用本夜 CLI 抽检了 12/01 SelfLift 十八段成片（Camilla-selflift-full-18seg-origmux.mp4，223.36s，封装原曲，不扣积分）的三段伴奏窗：
+- 前奏 0–7.010s：7 帧里 0–2s 找到头框（faceHeightRatio ≈ 0.26–0.30）且判闭口；3–6s 多为吉他/手部特写，正确地没有脸、不把音孔当开口。窗口按 12/02 规则仍为 OPEN_MOUTH_ON_INSTRUMENTAL（闭口 3/7，分母含未知帧）。
+- 间奏空隙 181.900–185.120s：3 帧里只有 1 帧有指标（闭口），MISSING_MOUTH_METRICS。
+- 尾奏 214.920–223.360s：8 帧均未找到可用人脸（目视为吉他/身体特写），mouthCheck=skipped。
+目视抽帧确认：前奏/间奏有脸的远中景是闭口弹唱，不是开口演唱；无人脸的吉他特写不应再被判开口。12/02 的「未知帧不计为闭口、分母仍是全部抽帧」会把穿插演奏特写的伴奏窗判不合格，可作下一晚规则修正。
+
+**15s 口型试片**：今晚**跳过**，0 积分消耗。人声与近脸门禁仍可沿用已验证的卡米拉源曲 176–186s 摘录（10.00s，活跃比 0.425）+ 泳装 ref-crop 近脸，提示词已是 folk-solo v4。只读查询 RunningHub NORMAL 钱包 remainPoint=87.56（remainCoins=0，remainMoney=-0.0130），低于口型预检 10s 门槛 103 积分，未上传、未创建任务。余额与 12/02 预检时一致。本夜未改走梅林本地试片：今晚 02:00 Asia/Shanghai 另有「能文能武 H3 出片」定时任务，且用户要求白天不占显卡；此时段不启动 ComfyUI。
+
+**下一晚**：钱包达到 103 积分后再用 v4 提示词跑同一 10s 人声窗，检查话筒支架是否还出现，并用 mv-lipsync-qc --video 记录近脸覆盖与开口估计；考虑把伴奏闭口占比改为按 mouthKnownCount（或只评估有脸帧）计算，避免吉他特写把窗口拉失败；可选把抽帧 QC 接到 finalize / MV 页；用卡米拉真实 hops 重跑 81.73–139.94s breath-snap；open PR 合并卫生仍在（11/15 起分支多为 compare 链接）。
+
 # 2026-12-02 00:00 Asia/Shanghai — 伴奏/无人声成片闭口 QC
 
 **模块**：MV / 口型流程优化。11/28 的 planLipsyncQc 对人声检查近脸覆盖，对伴奏只放宽「不要求近脸」，只要帧数足够就通过。用户 11/28 否决 SelfLift 三段成片的原因之一是没人声时嘴巴还在动；11/29 已在切段和提示词里写上闭口、不对脸约束，12/01 也按 18 段人声/伴奏重跑了整首并封装原曲，但成片侧仍不能把「伴奏段还在做演唱口型」判为不合格。本夜补这一块。无新曲风。
