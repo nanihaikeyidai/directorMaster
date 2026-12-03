@@ -1,3 +1,24 @@
+# 2026-12-04 00:00 Asia/Shanghai — 伴奏闭口占比按有指标帧计
+
+**模块**：MV / 口型流程优化。12/03 用自动抽帧+开口估计抽检 12/01 SelfLift 十八段成片时，前奏 0–7.010s 有脸的 3 帧都是闭口，后面 4 帧是无头吉他/手部特写（正确地没有嘴巴指标），却因闭口 3/7 被判 OPEN_MOUTH_ON_INSTRUMENTAL。分母含未知帧会把穿插演奏特写的伴奏窗拉失败。本夜把闭口占比分母改为 mouthKnownCount。无新曲风。
+
+**验收标准**：见 docs/superpowers/specs/2026-12-04-mv-lipsync-qc-known-ratio-design.md（closedMouthRatio = closedMouthCount / mouthKnownCount，无指标时为 0；无脸演奏特写不计入分母也不当作开口；mouthKnownCount < minFrames 仍为 MISSING_MOUTH_METRICS；全无指标且未开 --require-mouth 时保持 skipped；人声近脸占比分母仍是全部抽帧；库不引入 node:）。
+
+**完成**
+- lib/mv-lipsync-qc.mjs：closedMouthRatio 分母改为 mouthKnownCount；伴奏理由写明无指标帧不计入分母
+- CLI mv-lipsync-qc 文本闭口行改用有指标帧作分母
+- d.ts 注释同步
+- 测试 scripts/test-mv-lipsync-qc.mjs 增加 12/03 前奏形态回归（3 闭口 + 4 未知通过且比值为 1；开口过多仍按有指标帧失败）
+
+**验证**：npm test 全绿（exit 0），含扩展后的 test-mv-lipsync-qc 与既有 test-mv-lipsync-qc-estimate。先写失败测试（旧规则对前奏形态报 3/7、占比 0.43），再改分母后转绿。用本夜 CLI 复检同一份 12/01 十八段成片（Camilla-selflift-full-18seg-origmux.mp4，封装原曲，不扣积分）：
+- 前奏 0–7.010s：7 帧里 3 帧有指标且全部闭口，closedMouthRatio=1，检查通过（昨夜为 3/7 误判失败）。
+- 间奏空隙 181.900–185.120s：3 帧里只有 1 帧有指标（闭口），仍为 MISSING_MOUTH_METRICS。
+- 尾奏 214.920–223.360s：8 帧均无可用人脸，mouthCheck=skipped。
+
+**15s 口型试片**：今晚**跳过**，0 积分消耗。人声与近脸门禁仍可沿用已验证的卡米拉源曲 176–186s 摘录（10.00s，活跃比 0.425）+ 泳装 ref-crop 近脸，提示词已是 folk-solo v4。只读查询 RunningHub NORMAL 钱包 remainPoint=5.76（remainCoins=0，remainMoney=-0.0130），低于口型预检 10s 门槛 103 积分，未上传、未创建任务。余额较 12/02–12/03 预检时的 87.56 减少了 81.80 积分，本夜未创建云端任务，具体扣减不在本夜范围。本夜未改走梅林本地试片：今晚 02:00 Asia/Shanghai 另有「口型工作流试跑」定时任务，且用户要求白天不占显卡；此时段不启动 ComfyUI。
+
+**下一晚**：钱包达到 103 积分后再用 v4 提示词跑同一 10s 人声窗，检查话筒支架是否还出现，并用 mv-lipsync-qc --video 记录近脸覆盖与开口估计；可选把抽帧 QC 接到 finalize / MV 页；用卡米拉真实 hops 重跑 81.73–139.94s breath-snap；open PR 合并卫生仍在（11/15 起分支多为 compare 链接）。
+
 # 2026-12-03 00:00 Asia/Shanghai — 成片自动抽帧与开口估计
 
 **模块**：MV / 口型流程优化。12/02 的闭口 QC 已能在注入嘴巴指标后拦住「伴奏段还在做演唱口型」，但实际成片仍要人工提供 mouthOpenRatio；笔记写明自动抽帧+开口估计未做。本夜补这一块。无新曲风。
