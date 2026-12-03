@@ -1,5 +1,14 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import type { LibraryAsset } from './asset-db';
+import {
+  assertSingleDigitalHumanSegment,
+  detectLocalWorkflowKind,
+  isSupportedLocalWorkflow,
+  patchDigitalHumanWorkflow,
+  validateDigitalHumanReferences,
+} from './mv-local-digital-human.mjs';
+
+export { detectLocalWorkflowKind, isSupportedLocalWorkflow } from './mv-local-digital-human.mjs';
 
 export type WorkflowFormat = 'ui' | 'api';
 export type DirectorInfo = { format: WorkflowFormat; id: string; node: Record<string, any> };
@@ -280,6 +289,10 @@ export function patchDirectorProject(
   settings: DirectorSettings,
 ) {
   if (!segments.length) throw new Error('至少需要一个片段');
+  if (detectLocalWorkflowKind(original) === 'digital-human') {
+    const segment = assertSingleDigitalHumanSegment(segments);
+    return patchDigitalHumanWorkflow(original, segment, settings);
+  }
   const workflow = structuredClone(original);
   const info = findDirector(workflow);
   if (!info) throw new Error('未找到 MiniMaxH3Director 节点');
@@ -313,6 +326,9 @@ function promptLabels(prompt: string, prefix: 'Picture'|'Audio') {
 }
 
 export function validateDirectorReferences(workflow: Record<string, any>, segments: DirectorSegmentInput[]) {
+  if (detectLocalWorkflowKind(workflow) === 'digital-human') {
+    return validateDigitalHumanReferences(workflow, segments);
+  }
   const info = findDirector(workflow);
   if (!info) throw new Error('引用校验失败：未找到 MiniMaxH3Director 节点');
   const raw = info.format === 'ui' ? info.node.widgets_values?.[11] : info.node.inputs?.timeline_data;
@@ -381,8 +397,12 @@ export function uiWorkflowToApi(workflow: Record<string, any>) {
     // Some imported UI workflows select a general Qwen 4B encoder (or the
     // unavailable NVFP4 variant), which loads but fails during conditioning.
     // Preserve the workflow topology and use the verified local H3 encoder.
-    if (node.type === 'CLIPLoader' && inputs.type === 'minimax')
-      inputs.clip_name = 'qwen3vl_32b_minimax_h3_int8_convrot.safetensors';
+    if (node.type === 'CLIPLoader' && inputs.type === 'minimax') {
+      const clipName = String(inputs.clip_name || '');
+      if (!/minimax_h3/i.test(clipName)) {
+        inputs.clip_name = 'qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors';
+      }
+    }
     if (node.type === 'MiniMaxH3Director') {
       const value = node.widgets_values || [];
       Object.assign(inputs, {

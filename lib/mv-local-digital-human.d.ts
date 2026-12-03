@@ -1,0 +1,10 @@
+export type LocalWorkflowKind = 'director' | 'digital-human';
+export function collectClassTypes(workflow: Record<string, unknown>): Set<string>;
+export function detectLocalWorkflowKind(workflow: Record<string, unknown>): LocalWorkflowKind | null;
+export function isSupportedLocalWorkflow(workflow: Record<string, unknown>): boolean;
+export const LEGACY_MV_LOCAL_MARKER: string;
+export const LEGACY_MV_LOCAL_MARKER_POSIX: string;
+export function resolveSavedLocalWorkflowPath(saved: string | null | undefined, defaultPath: string, previousDefaults?: string[]): string;
+export function patchDigitalHumanWorkflow(original: Record<string, unknown>, segment: Record<string, unknown>, settings?: Record<string, unknown>): Record<string, unknown>;
+export function validateDigitalHumanReferences(workflow: Record<string, unknown>, segments: Record<string, unknown>[]): { ok: true; kind: 'digital-human'; segmentCount: number; assetCount: number };
+export function assertSingleDigitalHumanSegment<T>(segments: T[]): T;

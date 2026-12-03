@@ -17,6 +17,7 @@ import { normalizeRhAccount, planLipsyncPreflight, recordLipsyncAttempt } from '
 import { extractMusicSignalsFromHops, probeMusicSignals } from '../lib/mv-music-signals.mjs';
 import { applyCharacterPackToAssets, appendIdentityLockToPrompt, buildCharacterConsistencyPack, formatCharacterPackReport } from '../lib/mv-character-consistency.mjs';
 import { listCharacterRefPaths } from '../lib/mv-character-consistency-fs.mjs';
+import { detectLocalWorkflowKind, patchDigitalHumanWorkflow, validateDigitalHumanReferences } from '../lib/mv-local-digital-human.mjs';
 
 const argv = process.argv.slice(2);
 const command = argv.shift() || 'help';
@@ -155,11 +156,32 @@ function uiToApi(workflow) {
   return api;
 }
 
+function compileDigitalHuman(template, spec, segmentIndex = 0) {
+  const source = spec.segments[segmentIndex];
+  if (!source) throw new Error('数字人工作流缺少片段 ' + (segmentIndex + 1));
+  const pictures = source.assets.filter((item) => item.mediaType !== 'audio').map((asset) => ({ ...asset, fileName: path.basename(asset.path) }));
+  const audios = source.assets.filter((item) => item.mediaType === 'audio').map((asset) => ({ ...asset, fileName: path.basename(asset.path) }));
+  const settings = Object.assign({ frameRate: 24, width: 896, height: 512, steps: 6, seed: 666, sampler: 'res_multistep', shiftVideo: 12, shiftAudio: 3 }, spec.settings || {});
+  const segment = {
+    id: source.id || 'segment-' + (segmentIndex + 1),
+    prompt: source.finalPrompt || compose(source, pictures, audios),
+    pictures,
+    audios,
+  };
+  const workflow = patchDigitalHumanWorkflow(template, segment, settings);
+  validateDigitalHumanReferences(workflow, [segment]);
+  return workflow;
+}
+
 function compile(template, spec) {
+  if (detectLocalWorkflowKind(template) === 'digital-human') {
+    if ((spec.segments || []).length !== 1) throw new Error('VRGDG 数字人工作流每次只能编译一个片段，请按段提交');
+    return compileDigitalHuman(template, spec, 0);
+  }
   const workflow = structuredClone(template);
   const isUi = Array.isArray(workflow.nodes);
   const node = isUi ? workflow.nodes.find((item) => item.type === 'MiniMaxH3Director') : Object.values(workflow).find((item) => item && item.class_type === 'MiniMaxH3Director');
-  if (!node) throw new Error('API 工作流中没有 MiniMaxH3Director');
+  if (!node) throw new Error('API 工作流中没有 MiniMaxH3Director，也不是 VRGDG 数字人工作流');
   const settings = Object.assign({ fps: 24, width: 1056, height: 608, megapixels: .6, steps: 4, seed: 666, cfg: 1 }, spec.settings || {});
   const timeline = JSON.parse(isUi ? node.widgets_values[11] : node.inputs.timeline_data);
   const segments = [];
@@ -303,32 +325,43 @@ async function run(specPath, watch) {
     console.log('[upload ' + (index + 1) + '/' + unique.length + '] ' + unique[index].path);
     await upload(runtime.url, unique[index]);
   }
-  const workflow = compile(template, spec);
-  await reconcileInstalledModels(runtime.url, workflow);
-  const response = await fetch(runtime.url + '/prompt', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ prompt: workflow, client_id: crypto.randomUUID() }) });
-  const queued = await response.json();
-  if (!response.ok || queued.error) throw new Error(JSON.stringify(queued, null, 2));
-  console.log(JSON.stringify({ status: 'queued', promptId: queued.prompt_id, comfyUrl: runtime.url }, null, 2));
-  if (!watch) return;
-  for (;;) {
-    await new Promise((resolve) => setTimeout(resolve, 2000));
-    const history = await (await fetch(runtime.url + '/history/' + queued.prompt_id)).json();
-    const record = history[queued.prompt_id];
-    if (record) {
-      const outputDir = insideWorkspace(spec.outputDir || path.join(DIRECTOR_WORKSPACE,'workspace','outputs','videos'));
-      const saved = await collectOutputs(runtime.url, record, outputDir);
-      console.log(JSON.stringify({ status: record.status, outputs: record.outputs, saved }, null, 2));
-      return;
+  const kind = detectLocalWorkflowKind(template);
+  const jobs = kind === 'digital-human'
+    ? spec.segments.map((segment, index) => index).filter((index) => spec.segments[index].enabled !== false)
+    : [null];
+  for (const segmentIndex of jobs) {
+    const workflow = kind === 'digital-human' ? compileDigitalHuman(template, spec, segmentIndex) : compile(template, spec);
+    await reconcileInstalledModels(runtime.url, workflow);
+    const response = await fetch(runtime.url + '/prompt', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ prompt: workflow, client_id: crypto.randomUUID() }) });
+    const queued = await response.json();
+    if (!response.ok || queued.error) throw new Error(JSON.stringify(queued, null, 2));
+    console.log(JSON.stringify({ status: 'queued', promptId: queued.prompt_id, comfyUrl: runtime.url, segmentIndex }, null, 2));
+    if (!watch) {
+      if (kind !== 'digital-human') return;
+      continue;
     }
-    const queue = await (await fetch(runtime.url + '/queue')).json();
-    console.log('[running] active=' + (queue.queue_running ? queue.queue_running.length : 0) + ' pending=' + (queue.queue_pending ? queue.queue_pending.length : 0));
+    for (;;) {
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      const history = await (await fetch(runtime.url + '/history/' + queued.prompt_id)).json();
+      const record = history[queued.prompt_id];
+      if (record) {
+        const outputDir = insideWorkspace(spec.outputDir || path.join(DIRECTOR_WORKSPACE,'workspace','outputs','videos'));
+        const saved = await collectOutputs(runtime.url, record, outputDir);
+        console.log(JSON.stringify({ status: record.status, outputs: record.outputs, saved, segmentIndex }, null, 2));
+        break;
+      }
+      const queue = await (await fetch(runtime.url + '/queue')).json();
+      console.log('[running] active=' + (queue.queue_running ? queue.queue_running.length : 0) + ' pending=' + (queue.queue_pending ? queue.queue_pending.length : 0));
+    }
   }
 }
 
 async function runCloud(specPath, watch) {
   const spec=JSON.parse(readFileSync(specPath,'utf8'));
   const base=option('server','http://localhost:3000');
-  const workflow=compile(JSON.parse(readFileSync(spec.workflow,'utf8')),spec);
+  const cloudTemplate=JSON.parse(readFileSync(spec.workflow,'utf8'));
+  if (detectLocalWorkflowKind(cloudTemplate) === 'digital-human') throw new Error('VRGDG 数字人工作流是本机默认图，不能直接交给 runCloud / MiniMaxH3Director 云端路径');
+  const workflow=compile(cloudTemplate,spec);
   const director=Object.values(workflow).find(n=>n.class_type==='MiniMaxH3Director');
   const timeline=JSON.parse(director.inputs.timeline_data);
   const segments=timeline.segments.map((s,i)=>({...s,enabled:true,definitions:'',pictures:spec.segments[i].assets.filter(a=>a.mediaType!=='audio').map(a=>({...a,fileName:path.basename(a.path)})),audios:spec.segments[i].assets.filter(a=>a.mediaType==='audio').map(a=>({...a,fileName:path.basename(a.path)}))}));
