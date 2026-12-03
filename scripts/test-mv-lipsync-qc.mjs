@@ -260,6 +260,47 @@ function wideOpen(tSec, extra = {}) {
   assert.equal(report.mouthKnownCount, 1);
 }
 
+
+// --- instrumental guitar close-ups without a face must not dilute closed-mouth ratio ---
+// 12/03 SelfLift prelude shape: 3 closed faces + 4 unknown guitar/hand frames.
+// Old rule used frameCount as the denominator (3/7 ≈ 0.43) and failed the window.
+{
+  const guitar = (tSec, extra = {}) => ({
+    tSec,
+    width: 1920,
+    height: 1080,
+    faceHeightRatio: 0.04,
+    path: '/out/guitar-soundhole.png',
+    ...extra,
+  });
+  const prelude = [
+    wideClosed(0), wideClosed(1), wideClosed(2),
+    guitar(3), guitar(4), guitar(5), guitar(6),
+  ];
+  const pass = planLipsyncQc({ frames: prelude, purpose: 'instrumental' });
+  assert.equal(pass.ok, true, pass.reason);
+  assert.equal(pass.mouthCheck, 'checked');
+  assert.equal(pass.frameCount, 7);
+  assert.equal(pass.closedMouthCount, 3);
+  assert.equal(pass.mouthKnownCount, 3);
+  assert.equal(pass.closedMouthRatio, 1);
+  assert.equal(pass.code, undefined);
+  assert.match(pass.reason, /闭口|有嘴巴指标|不计入/);
+
+  const mixedOpen = [
+    wideClosed(0), wideOpen(1), wideOpen(2), wideOpen(3),
+    guitar(4), guitar(5), guitar(6), guitar(7),
+  ];
+  const fail = planLipsyncQc({ frames: mixedOpen, purpose: 'instrumental' });
+  assert.equal(fail.ok, false);
+  assert.equal(fail.code, 'OPEN_MOUTH_ON_INSTRUMENTAL');
+  assert.equal(fail.closedMouthCount, 1);
+  assert.equal(fail.mouthKnownCount, 4);
+  assert.equal(fail.frameCount, 8);
+  assert.equal(fail.closedMouthRatio, 0.25);
+  assert.match(fail.reason, /开口|闭口|演唱|不计入/);
+}
+
 // --- requireMouthMetrics fails when instrumental has no mouth signals ---
 {
   const frames = Array.from({ length: 5 }, (_, i) => midFrame(i));
@@ -300,6 +341,18 @@ function wideOpen(tSec, extra = {}) {
       frames: Array.from({ length: 5 }, (_, i) => midFrame(i)),
     }));
 
+    const guitarPath = path.join(dir, 'guitar-prelude.json');
+    writeFileSync(guitarPath, JSON.stringify({
+      purpose: 'instrumental',
+      frames: [
+        wideClosed(0), wideClosed(1), wideClosed(2),
+        { tSec: 3, width: 1920, height: 1080, faceHeightRatio: 0.04 },
+        { tSec: 4, width: 1920, height: 1080, faceHeightRatio: 0.04 },
+        { tSec: 5, width: 1920, height: 1080, faceHeightRatio: 0.04 },
+        { tSec: 6, width: 1920, height: 1080, faceHeightRatio: 0.04 },
+      ],
+    }));
+
     const missing = runCli(['mv-lipsync-qc', '--json']);
     assert.notEqual(missing.status, 0);
 
@@ -332,6 +385,20 @@ function wideOpen(tSec, extra = {}) {
     assert.equal(requireRun.status, 1);
     const requireJson = JSON.parse(requireRun.stdout);
     assert.equal(requireJson.code, 'MISSING_MOUTH_METRICS');
+
+    const guitarRun = runCli(['mv-lipsync-qc', '--frames-json', guitarPath, '--json']);
+    assert.equal(guitarRun.status, 0, guitarRun.stderr || guitarRun.stdout);
+    const guitarJson = JSON.parse(guitarRun.stdout);
+    assert.equal(guitarJson.ok, true);
+    assert.equal(guitarJson.closedMouthRatio, 1);
+    assert.equal(guitarJson.mouthKnownCount, 3);
+    assert.equal(guitarJson.frameCount, 7);
+
+    const guitarText = runCli(['mv-lipsync-qc', '--frames-json', guitarPath]);
+    assert.equal(guitarText.status, 0, guitarText.stderr || guitarText.stdout);
+    assert.match(guitarText.stdout, /3\/3/);
+    assert.doesNotMatch(guitarText.stdout, /3\/7/);
+
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

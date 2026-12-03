@@ -1094,7 +1094,10 @@ function printMvLipsyncQc(plan) {
   if (plan.closedMouthCount != null) {
     const closedRatio = Number(plan.closedMouthRatio || 0).toFixed(2);
     const mouthNote = plan.mouthCheck === 'skipped' ? '未检查' : ('门槛 ' + plan.minClosedMouthRatio);
-    console.log('闭口：' + plan.closedMouthCount + '/' + plan.frameCount + '（占比 ' + closedRatio + '，' + mouthNote + '）');
+    const known = plan.mouthKnownCount != null ? plan.mouthKnownCount : plan.frameCount;
+    const unknown = Math.max(0, plan.frameCount - known);
+    const unknownNote = unknown > 0 ? '，另 ' + unknown + ' 帧无指标不计' : '';
+    console.log('闭口：' + plan.closedMouthCount + '/' + known + '（占比 ' + closedRatio + '，' + mouthNote + unknownNote + '）');
   }
 }
 

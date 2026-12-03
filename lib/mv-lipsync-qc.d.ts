@@ -47,6 +47,7 @@ export type LipsyncQcPlan = {
   minFrames: number;
   closedMouthCount: number;
   mouthKnownCount: number;
+  /** closedMouthCount / mouthKnownCount; 0 when no mouth metrics are present. */
   closedMouthRatio: number;
   minClosedMouthRatio: number;
   mouthCheck?: 'skipped' | 'checked';
