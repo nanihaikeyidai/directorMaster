@@ -1,3 +1,26 @@
+# 2026-12-05 00:00 Asia/Shanghai — 本地默认改为 VRGDG Audio Drive 数字人工作流
+
+**模块**：MV / 口型流程优化。12/03 用户指定把「H3数字人对口型」做成梅林本地默认，以补上参考音频未锁定口型的问题。图已在梅林写出，但提交落在过期分支且页面默认未提交。本夜移植到最新栈 `feature/mv-lipsync-qc-known-ratio`，并补上 MV 页默认路径、localStorage 迁移与测试接线。无新曲风。
+
+**验收标准**：见 docs/superpowers/specs/2026-12-05-mv-local-digital-human-design.md（默认图为 MiniMaxH3ReferenceToVideo + VRGDG_MiniMaxH3AudioDrive；旧混合图默认与遗留 mv-local 路径会迁到新默认；自定义路径保留；数字人按段编译与提交；Director 路径仍可用；runCloud 拒绝数字人图；npm test 全绿）。
+
+**完成**
+- lib/mv-local-digital-human.mjs（+ d.ts）：种类识别、路径迁移、按段 patch/validate
+- 默认 API 图 workspace/workflows/mv/local/minimax_h3_vrgdg_digital_human.json，以及官方 API 参考图
+- lib/workflow.ts：patchDirectorProject / validateDirectorReferences 按种类分支；UI 转 API 时保留已有 MiniMax H3 CLIP
+- CLI：compileDigitalHuman；本地 run 按段提交；runCloud 拒绝数字人图
+- MV 页：默认路径、校验、按段提交、批量说明；本地默认 896×512 / 6 步 / res_multistep
+- 测试 scripts/test-mv-local-digital-human.mjs 接入 npm test
+
+**验证**：npm test 全绿（exit 0），含新增 test-mv-local-digital-human（默认图/官方参考图识别为 digital-human，原混合图仍为 director；路径迁移；patch 绑定 Audio Drive 与参考图后校验通过）。
+
+**15s 口型试片**：今晚**跳过**，0 积分消耗，也未在梅林提交生成。
+- 人声门禁：已验证的卡米拉源曲 176–186s 摘录仍通过（10.00s，活跃比 0.425）。12/04 约定的演唱会人物 15s 窗（原曲 7.01–21.74s，官方 vocal-map 标为 vocal-pack）被 nightly 能量门禁判为活跃比 0.025，低于 0.35，本夜未用该窗硬跑；若 GPU 空闲，本应改用 176–186s + 卡米拉海边近脸（CamillaMJ_beach_face_v2，928×1024）走新的本地默认数字人图。
+- 云端：00:12 Asia/Shanghai 只读查询 RunningHub NORMAL 钱包 remainPoint=5.76（remainCoins=0，remainMoney=-0.0130），与 12/04 预检一致，低于 10s 门槛 103 积分，未上传、未创建任务。
+- 本地：梅林在线且 :8188 已有 Comfy（队列为空），但 GPU 正被《Street Fighter 6》与两份 Comfy Python（:8188 / :8191）占用，约 13GB / 83% 利用率。为避免抢显卡或重开实例，本夜未提交、未重启 Comfy、未调用 /free。
+
+**下一晚**：钱包达到 103 积分后再用 folk-solo v4 跑已验证的 10s 人声窗，并用 mv-lipsync-qc --video 记录近脸覆盖与开口估计；可选把抽帧 QC 接到 finalize / MV 页；用卡米拉真实 hops 重跑 81.73–139.94s breath-snap；open PR 合并卫生仍在（11/15 起分支多为 compare 链接）。
+
 # 2026-12-04 00:00 Asia/Shanghai — 伴奏闭口占比按有指标帧计
 
 **模块**：MV / 口型流程优化。12/03 用自动抽帧+开口估计抽检 12/01 SelfLift 十八段成片时，前奏 0–7.010s 有脸的 3 帧都是闭口，后面 4 帧是无头吉他/手部特写（正确地没有嘴巴指标），却因闭口 3/7 被判 OPEN_MOUTH_ON_INSTRUMENTAL。分母含未知帧会把穿插演奏特写的伴奏窗拉失败。本夜把闭口占比分母改为 mouthKnownCount。无新曲风。
