@@ -1,0 +1,400 @@
+{
+  "131": {
+    "class_type": "ComfyMathExpression",
+    "inputs": {
+      "expression": "max(5, round(a * 24)) + (5 - (max(5, round(a * 24)) % 17)) % 17",
+      "values.a": [
+        "227",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Math Expression"
+    }
+  },
+  "177": {
+    "class_type": "MiniMaxH3MemoryEfficientSageAttentionPatch",
+    "inputs": {
+      "model": [
+        "127",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "MiniMax H3 Memory Efficient Sage Attention Patch"
+    }
+  },
+  "179": {
+    "class_type": "LoraLoaderModelOnly",
+    "inputs": {
+      "lora_name": "minimax_h3_fl2v_lightx2v_turbo_4step_v0.1_comfy.safetensors",
+      "strength_model": 0.7500000000000001,
+      "model": [
+        "177",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "LoRA加载器(仅模型)"
+    }
+  },
+  "136": {
+    "class_type": "MiniMaxH3ReferenceToVideo",
+    "inputs": {
+      "ref_images.ref_image_0": [
+        "137",
+        0
+      ],
+      "ref_images.ref_image_1": [
+        "139",
+        0
+      ],
+      "width": [
+        "115",
+        0
+      ],
+      "length": [
+        "131",
+        1
+      ],
+      "vae": [
+        "119",
+        0
+      ],
+      "prompt": [
+        "144",
+        0
+      ],
+      "ref_image_size": "match",
+      "audio_vae": [
+        "120",
+        0
+      ],
+      "clip": [
+        "128",
+        0
+      ],
+      "height": [
+        "115",
+        1
+      ]
+    },
+    "_meta": {
+      "title": "MiniMax H3 Reference to Video"
+    }
+  },
+  "115": {
+    "class_type": "ResolutionSelector",
+    "inputs": {
+      "aspect_ratio": "16:9 (Widescreen)",
+      "megapixels": 1.2000000000000002,
+      "multiple": 32
+    },
+    "_meta": {
+      "title": "Resolution Selector (Size)"
+    }
+  },
+  "137": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "06c29ba1a53aa8caff4d8f15c0a397575bbbf8dd2e8b604cabd2d82546a2f445.jpg"
+    },
+    "_meta": {
+      "title": "加载图像"
+    }
+  },
+  "237": {
+    "class_type": "ShowAnything|Mie",
+    "inputs": {
+      "displaytext": "8.0",
+      "anything": [
+        "227",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Show Anything 🐑"
+    }
+  },
+  "139": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "83c8826a8ec4f54f7d488bee643f2fcb215423c90315ce9aa385eedb8c3a6b2d.png"
+    },
+    "_meta": {
+      "title": "加载图像"
+    }
+  },
+  "238": {
+    "class_type": "VRGDG_MiniMaxH3AudioDrive",
+    "inputs": {
+      "source_audio": [
+        "226",
+        0
+      ],
+      "av_latent": [
+        "136",
+        1
+      ],
+      "audio_vae": [
+        "120",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "VRGDG MiniMax H3 Audio Drive"
+    }
+  },
+  "217": {
+    "class_type": "MiniMaxH3SigmaShift",
+    "inputs": {
+      "shift_audio": 3,
+      "shift_video": 12,
+      "model": [
+        "179",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "ModelSamplingMiniMaxH3"
+    }
+  },
+  "119": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "minimax_h3_video_vae_fp16.safetensors"
+    },
+    "_meta": {
+      "title": "VAE加载器"
+    }
+  },
+  "218": {
+    "class_type": "VHS_VideoCombine",
+    "inputs": {
+      "images": [
+        "222",
+        0
+      ],
+      "pix_fmt": "yuv420p",
+      "format": "video/h264-mp4",
+      "frame_rate": 24,
+      "pingpong": false,
+      "save_output": true,
+      "filename_prefix": "AnimateDiff",
+      "loop_count": 0,
+      "save_metadata": true,
+      "crf": 19,
+      "trim_to_audio": false,
+      "no_preview": false,
+      "audio": [
+        "238",
+        1
+      ]
+    },
+    "_meta": {
+      "title": "合并为视频"
+    }
+  },
+  "180": {
+    "class_type": "ModelPreviewOverrideKJ",
+    "inputs": {
+      "preview_frames": [
+        "131",
+        1
+      ],
+      "suppress_default_preview": true,
+      "jpeg_quality": 80,
+      "tiny_vae": "taeh3.safetensors",
+      "model": [
+        "181",
+        0
+      ],
+      "preview_fps": 12,
+      "max_resolution": 1024
+    },
+    "_meta": {
+      "title": "Model Preview Override KJ"
+    }
+  },
+  "181": {
+    "class_type": "ModelAttentionBackend",
+    "inputs": {
+      "attention": "comfy kitchen attention",
+      "model": [
+        "217",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "ModelAttentionBackend"
+    }
+  },
+  "120": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "minimax_h3_audio_vae_fp32.safetensors"
+    },
+    "_meta": {
+      "title": "VAE加载器"
+    }
+  },
+  "144": {
+    "class_type": "CR Prompt Text",
+    "inputs": {
+      "prompt": "subject_definitions:\n<Subject 1> is the young East Asian woman from Picture 1, with a refined pale face, dark eyes, long layered black hair, an oversized beige knit sweater with broad pale-blue bands, black shorts, and dark-brown lace-up platform boots.\n<Subject 2> is the modern night-time living room from Picture 2, featuring a blue-grey sectional sofa, layered blue and cream cushions, a glass coffee table, large floor-to-ceiling windows, cool blue city light, and several warm floor and table lamps.\n\nsummary:\n[reference generation] An 8-second single-shot fixed-camera audience-address video. <Subject 1> sits on the sofa in <Subject 2>, looks directly into the lens, and makes a warm, playful request for the audience's three forms of support. The exact spoken wording is intentionally left unspecified; the meaning is conveyed through her delivery, eye contact, and a clear sequence of hand gestures.\n\nretention_analysis:\n<Subject 1> (appears in [Shot 1]): fully_preserved - her facial identity, long layered black hair, body proportions, beige-and-pale-blue oversized sweater, black shorts, and dark-brown platform boots remain consistent.\n<Subject 2> (appears in [Shot 1]): fully_preserved - the blue-grey sofa, layered cushions, glass coffee table, large night-time windows, cool city ambience, and warm practical lamps are retained.\n\ndetailed_description:\nThe target video has a natural digital-presenter style with realistic skin texture, restrained facial performance, and a quiet late-night domestic atmosphere. Keep the camera fixed at seated eye level in a stable medium shot throughout the full eight seconds. Do not cut, zoom, pan, or add on-screen text, icons, interface graphics, or animated symbols.\n\n[Shot 1] <Subject 1> (S1) sits near the center of the blue-grey sofa in <Subject 2>. Her knees remain together and angle slightly to one side, while both hands initially rest loosely on her lap. The cool blue light from the floor-to-ceiling windows outlines her long black hair, and a nearby warm lamp softly illuminates her face and sweater. She maintains direct, friendly eye contact with the lens.\n\nFrom 00:00.000 to 00:02.000, she takes a small preparatory breath, leans her upper body slightly toward the camera, and begins speaking in a clear, youthful, conversational voice. The exact words are not specified, but her visible delivery conveys that she is politely asking the audience for support. Her eyebrows lift slightly and a gentle smile begins to form.\n\nFrom 00:02.000 to 00:05.000, she lifts her right hand from her lap, extends her index finger toward the lower foreground, and performs one deliberate forward tapping gesture as though pressing a button in front of the viewer. After completing the tap, she withdraws her hand to chest level and briefly raises three fingers beside her cheek. Her left hand opens beneath the gesture with the palm facing upward, presenting the request naturally. She continues speaking without looking away from the lens.\n\nFrom 00:05.000 to 00:08.000, she lowers the three-finger gesture and gently brings both palms together in front of her chest for a brief, playful pleading pose. Her shoulders lean forward a little, her head tilts slightly, and her smile becomes warmer rather than exaggerated. She then separates her hands, opens both palms toward the audience, finishes speaking, closes her lips, and gives one small appreciative nod. She ends with relaxed shoulders, bright eye contact, and a thankful smile. All finger movements remain anatomically correct, deliberate, and easy to read.\n\noverall_soundscape:\nA clear youthful female speaking voice remains dominant, with natural breathing and pauses; the exact speech content is intentionally unspecified. Quiet indoor room tone, a faint ventilation hum, subtle clothing movement, and distant muted city ambience remain underneath the voice.\n\nnon_diegetic_music:\nNone."
+    },
+    "_meta": {
+      "title": "提示词文本"
+    }
+  },
+  "123": {
+    "class_type": "KSamplerSelect",
+    "inputs": {
+      "sampler_name": "res_multistep"
+    },
+    "_meta": {
+      "title": "K采样器选择"
+    }
+  },
+  "222": {
+    "class_type": "VAEDecode",
+    "inputs": {
+      "vae": [
+        "119",
+        0
+      ],
+      "samples": [
+        "125",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "VAE解码"
+    }
+  },
+  "124": {
+    "class_type": "BasicScheduler",
+    "inputs": {
+      "scheduler": "simple",
+      "denoise": 1,
+      "model": [
+        "180",
+        0
+      ],
+      "steps": 6
+    },
+    "_meta": {
+      "title": "基础调度器"
+    }
+  },
+  "125": {
+    "class_type": "SamplerCustomAdvanced",
+    "inputs": {
+      "guider": [
+        "126",
+        0
+      ],
+      "latent_image": [
+        "238",
+        0
+      ],
+      "noise": [
+        "129",
+        0
+      ],
+      "sigmas": [
+        "124",
+        0
+      ],
+      "sampler": [
+        "123",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "自定义采样器(高级)"
+    }
+  },
+  "126": {
+    "class_type": "BasicGuider",
+    "inputs": {
+      "conditioning": [
+        "136",
+        0
+      ],
+      "model": [
+        "180",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "基础引导"
+    }
+  },
+  "225": {
+    "class_type": "LoadAudio",
+    "inputs": {
+      "audio": "0d8deb345aa6584ad22f0144b05c1d77bb5591989af3526d167ca2e823029a42.flac",
+      "audioUI": ""
+    },
+    "_meta": {
+      "title": "加载音频"
+    }
+  },
+  "127": {
+    "class_type": "UNETLoader",
+    "inputs": {
+      "weight_dtype": "default",
+      "unet_name": "minimax_h3_ref2va_int8_convrot.safetensors"
+    },
+    "_meta": {
+      "title": "UNET加载器"
+    }
+  },
+  "226": {
+    "class_type": "TrimAudioDuration",
+    "inputs": {
+      "duration": 8.000000000000002,
+      "start_index": 0,
+      "audio": [
+        "225",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Trim Audio Duration"
+    }
+  },
+  "128": {
+    "class_type": "CLIPLoader",
+    "inputs": {
+      "clip_name": "qwen3vl_32b_minimax_h3_int8_convrot.safetensors",
+      "type": "minimax",
+      "device": "default"
+    },
+    "_meta": {
+      "title": "CLIP加载器"
+    }
+  },
+  "227": {
+    "class_type": "SoundFlow_GetLength",
+    "inputs": {
+      "audio": [
+        "226",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Audio Get Length"
+    }
+  },
+  "129": {
+    "class_type": "RandomNoise",
+    "inputs": {
+      "noise_seed": 84
+    },
+    "_meta": {
+      "title": "随机噪波"
+    }
+  }
+}

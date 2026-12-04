@@ -1,0 +1,360 @@
+{
+  "127": {
+    "class_type": "UNETLoader",
+    "inputs": {
+      "unet_name": "minimax_h3_ref2va_pruned_int8_convrot.safetensors",
+      "weight_dtype": "default"
+    },
+    "_meta": {
+      "title": "UNET加载器"
+    }
+  },
+  "177": {
+    "class_type": "MiniMaxH3MemoryEfficientSageAttentionPatch",
+    "inputs": {
+      "model": [
+        "127",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "MiniMax H3 Memory Efficient Sage Attention Patch"
+    }
+  },
+  "179": {
+    "class_type": "LoraLoaderModelOnly",
+    "inputs": {
+      "lora_name": "minimax_h3_fl2v_lightx2v_turbo_4step_v0.1_comfy.safetensors",
+      "strength_model": 0.75,
+      "model": [
+        "177",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "LoRA加载器(仅模型)"
+    }
+  },
+  "217": {
+    "class_type": "MiniMaxH3SigmaShift",
+    "inputs": {
+      "shift_audio": 3,
+      "shift_video": 12,
+      "model": [
+        "179",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "ModelSamplingMiniMaxH3"
+    }
+  },
+  "181": {
+    "class_type": "ModelAttentionBackend",
+    "inputs": {
+      "attention": "comfy kitchen attention",
+      "model": [
+        "217",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "ModelAttentionBackend"
+    }
+  },
+  "180": {
+    "class_type": "ModelPreviewOverrideKJ",
+    "inputs": {
+      "jpeg_quality": 80,
+      "max_resolution": 1024,
+      "model": [
+        "181",
+        0
+      ],
+      "preview_fps": 12,
+      "preview_frames": [
+        "131",
+        1
+      ],
+      "suppress_default_preview": true,
+      "tiny_vae": "taeh3.safetensors"
+    },
+    "_meta": {
+      "title": "Model Preview Override KJ"
+    }
+  },
+  "119": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "minimax_h3_video_vae_int8_convrot.safetensors"
+    },
+    "_meta": {
+      "title": "VAE加载器 · Video"
+    }
+  },
+  "120": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "minimax_h3_audio_vae_fp32.safetensors"
+    },
+    "_meta": {
+      "title": "VAE加载器 · Audio"
+    }
+  },
+  "128": {
+    "class_type": "CLIPLoader",
+    "inputs": {
+      "clip_name": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+      "device": "default",
+      "type": "minimax"
+    },
+    "_meta": {
+      "title": "CLIP加载器 · NVFP4"
+    }
+  },
+  "137": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "character.png"
+    },
+    "_meta": {
+      "title": "加载图像 · 人物 / Picture 1"
+    }
+  },
+  "139": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "scene.png"
+    },
+    "_meta": {
+      "title": "加载图像 · 场景 / Picture 2"
+    }
+  },
+  "225": {
+    "class_type": "LoadAudio",
+    "inputs": {
+      "audio": "source_audio.wav",
+      "audioUI": ""
+    },
+    "_meta": {
+      "title": "加载音频 · Audio 1"
+    }
+  },
+  "227": {
+    "class_type": "SoundFlow_GetLength",
+    "inputs": {
+      "audio": [
+        "225",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Audio Get Length"
+    }
+  },
+  "131": {
+    "class_type": "ComfyMathExpression",
+    "inputs": {
+      "expression": "max(5, round(a * 24)) + (5 - (max(5, round(a * 24)) % 17)) % 17",
+      "values.a": [
+        "227",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "Math Expression · 17n+5 @ 24fps"
+    }
+  },
+  "144": {
+    "class_type": "CR Prompt Text",
+    "inputs": {
+      "prompt": "subject_definitions:\n<Picture 1> is the character identity reference. Use it only for the performer's face, hair, and identity; do not copy a tight crop or framing from this still unless the shot calls for it.\n<Picture 2> is the optional scene and full-body / wardrobe reference. When provided, lock location, daylight or lighting, clothing, and props from this image.\n<Audio 1> is the source vocal or speech performance for this shot. Mouth shape, breathing, and phrasing must stay in sync with <Audio 1>.\n\nsummary:\nA single continuous locked-camera digital-human performance. The character from <Picture 1> performs in the setting of <Picture 2> when that reference is present, singing or speaking in time with <Audio 1>. Keep identity, wardrobe, and location consistent for the full duration.\n\nretention_analysis:\nKeep the exact same identity and face as <Picture 1> in every frame. Keep wardrobe and location consistent with <Picture 2> when that image is provided. Do not invent a microphone, extra people, on-screen text, or a different outfit.\n\ndetailed_description:\nLocked camera unless the prompt says otherwise. The performer mouths every syllable of <Audio 1> naturally, with no missed syllables, frozen mouth, or chewing. Eyes stay alive with occasional blinks. No morphing, no identity drift, no extra fingers.\n\noverall_soundscape:\nFollow <Audio 1> exactly for lip motion and timing; do not add extra voices or repeated syllables.\n\nnon_diegetic_music:\nNone.\n"
+    },
+    "_meta": {
+      "title": "提示词文本"
+    }
+  },
+  "136": {
+    "class_type": "MiniMaxH3ReferenceToVideo",
+    "inputs": {
+      "ref_images.ref_image_0": [
+        "137",
+        0
+      ],
+      "ref_images.ref_image_1": [
+        "139",
+        0
+      ],
+      "ref_audios.ref_audio_0": [
+        "225",
+        0
+      ],
+      "width": 896,
+      "height": 512,
+      "length": [
+        "131",
+        1
+      ],
+      "vae": [
+        "119",
+        0
+      ],
+      "prompt": [
+        "144",
+        0
+      ],
+      "ref_image_size": "match",
+      "audio_vae": [
+        "120",
+        0
+      ],
+      "clip": [
+        "128",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "MiniMax H3 Reference to Video"
+    }
+  },
+  "238": {
+    "class_type": "VRGDG_MiniMaxH3AudioDrive",
+    "inputs": {
+      "source_audio": [
+        "225",
+        0
+      ],
+      "av_latent": [
+        "136",
+        1
+      ],
+      "audio_vae": [
+        "120",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "VRGDG MiniMax H3 Audio Drive"
+    }
+  },
+  "123": {
+    "class_type": "KSamplerSelect",
+    "inputs": {
+      "sampler_name": "res_multistep"
+    },
+    "_meta": {
+      "title": "K采样器选择"
+    }
+  },
+  "124": {
+    "class_type": "BasicScheduler",
+    "inputs": {
+      "denoise": 1,
+      "model": [
+        "180",
+        0
+      ],
+      "scheduler": "simple",
+      "steps": 6
+    },
+    "_meta": {
+      "title": "基础调度器"
+    }
+  },
+  "129": {
+    "class_type": "RandomNoise",
+    "inputs": {
+      "noise_seed": 666
+    },
+    "_meta": {
+      "title": "随机噪波"
+    }
+  },
+  "126": {
+    "class_type": "BasicGuider",
+    "inputs": {
+      "conditioning": [
+        "136",
+        0
+      ],
+      "model": [
+        "180",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "基础引导"
+    }
+  },
+  "125": {
+    "class_type": "SamplerCustomAdvanced",
+    "inputs": {
+      "guider": [
+        "126",
+        0
+      ],
+      "latent_image": [
+        "238",
+        0
+      ],
+      "noise": [
+        "129",
+        0
+      ],
+      "sampler": [
+        "123",
+        0
+      ],
+      "sigmas": [
+        "124",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "自定义采样器(高级)"
+    }
+  },
+  "222": {
+    "class_type": "VAEDecode",
+    "inputs": {
+      "samples": [
+        "125",
+        0
+      ],
+      "vae": [
+        "119",
+        0
+      ]
+    },
+    "_meta": {
+      "title": "VAE解码"
+    }
+  },
+  "218": {
+    "class_type": "VHS_VideoCombine",
+    "inputs": {
+      "images": [
+        "222",
+        0
+      ],
+      "audio": [
+        "238",
+        1
+      ],
+      "frame_rate": 24,
+      "filename_prefix": "video/director-mv-digital-human",
+      "format": "video/h264-mp4",
+      "pix_fmt": "yuv420p",
+      "crf": 19,
+      "loop_count": 0,
+      "pingpong": false,
+      "save_output": true,
+      "save_metadata": true,
+      "trim_to_audio": false,
+      "no_preview": false
+    },
+    "_meta": {
+      "title": "合并为视频"
+    }
+  }
+}

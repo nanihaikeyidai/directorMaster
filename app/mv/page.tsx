@@ -10,6 +10,11 @@ import {
   type DirectorSettings,
 } from "../../lib/workflow";
 import {
+  detectLocalWorkflowKind,
+  isSupportedLocalWorkflow,
+  resolveSavedLocalWorkflowPath,
+} from "../../lib/mv-local-digital-human.mjs";
+import {
   defaultBandMvActions,
   listMvPromptTemplates,
   buildMvPromptForTemplate,
@@ -151,7 +156,8 @@ type RunningHubAccount = { coins: number; points?: number; walletBalance?: strin
 
 const MAX_SEGMENT = 15;
 const MIN_SEGMENT = 0.25;
-const LOCAL_WORKFLOW_PATH = "D:\\HermesWorkspace\\directorMaster\\workspace\\workflows\\mv\\local\\minimax_h3_director_hybrid_8step.json";
+const LOCAL_WORKFLOW_PATH = "D:\\HermesWorkspace\\directorMaster\\workspace\\workflows\\mv\\local\\minimax_h3_vrgdg_digital_human.json";
+const PREVIOUS_DEFAULT_LOCAL_WORKFLOW_PATH = "D:\\HermesWorkspace\\directorMaster\\workspace\\workflows\\mv\\local\\minimax_h3_director_hybrid_8step.json";
 const LOCAL_WORKFLOW_STORAGE_KEY = "director-mv-local-workflow-path";
 const CLOUD_WORKFLOW_PATH = "D:\\HermesWorkspace\\directorMaster\\workspace\\workflows\\mv\\cloud\\minimax_h3_multiref_pixel_fantasy_api.json";
 const LEGACY_CLOUD_WORKFLOW_PATH = "D:\\HermesWorkspace\\directorMaster\\workspace\\workflows\\mv\\cloud\\runninghub-mv-ref2v-api.json";
@@ -163,16 +169,16 @@ const GENERATION_POLL_MS = 2500;
 const localDirectorSettings: DirectorSettings = {
   taskType: "r2v",
   frameRate: 24,
-  width: 1056,
-  height: 608,
-  megapixels: 0.6,
-  refMaxSize: 1056,
+  width: 896,
+  height: 512,
+  megapixels: 0.458752,
+  refMaxSize: 896,
   cfg: 1,
   seed: 666,
-  steps: 8,
-  sampler: "euler",
+  steps: 6,
+  sampler: "res_multistep",
   scheduler: "simple",
-  shiftVideo: 6,
+  shiftVideo: 12,
   shiftAudio: 3,
   audioMode: "source",
   exportMode: "all",
@@ -548,8 +554,9 @@ export default function MvStudio() {
       const workflow = await response.json();
       if (!response.ok) throw new Error(workflow.error || "工作流读取失败");
       const nodes = Array.isArray(workflow.nodes) ? workflow.nodes : Object.values(workflow);
-      const hasDirector = nodes.some((node: any) => node?.type === "MiniMaxH3Director" || node?.class_type === "MiniMaxH3Director");
-      if (!hasDirector) throw new Error("未找到 MiniMaxH3Director 节点");
+      if (!isSupportedLocalWorkflow(workflow)) {
+        throw new Error("未找到 MiniMaxH3Director，或 MiniMaxH3ReferenceToVideo + VRGDG_MiniMaxH3AudioDrive 数字人工作流");
+      }
       rememberWorkflowPath(workflowPath);
       setWorkflowMessage(`校验通过 · ${nodes.length} 个节点 · 可用于本地生成`);
       return true;
@@ -873,10 +880,13 @@ export default function MvStudio() {
   useEffect(() => {
     const timer = window.setTimeout(() => {
       const savedWorkflowPath = localStorage.getItem(LOCAL_WORKFLOW_STORAGE_KEY);
-      if (savedWorkflowPath && savedWorkflowPath.includes("workspace\\workflows\\mv-local")) {
-        localStorage.setItem(LOCAL_WORKFLOW_STORAGE_KEY, LOCAL_WORKFLOW_PATH);
-        setLocalWorkflowPath(LOCAL_WORKFLOW_PATH);
-      } else if (savedWorkflowPath) setLocalWorkflowPath(savedWorkflowPath);
+      const resolvedLocalPath = resolveSavedLocalWorkflowPath(
+        savedWorkflowPath,
+        LOCAL_WORKFLOW_PATH,
+        [PREVIOUS_DEFAULT_LOCAL_WORKFLOW_PATH],
+      );
+      if (resolvedLocalPath !== savedWorkflowPath) localStorage.setItem(LOCAL_WORKFLOW_STORAGE_KEY, resolvedLocalPath);
+      setLocalWorkflowPath(resolvedLocalPath);
       const savedCloudWorkflowPath = localStorage.getItem(CLOUD_WORKFLOW_STORAGE_KEY);
       if (!savedCloudWorkflowPath || savedCloudWorkflowPath === LEGACY_CLOUD_WORKFLOW_PATH || savedCloudWorkflowPath === PREVIOUS_DEFAULT_CLOUD_WORKFLOW_PATH) {
         localStorage.setItem(CLOUD_WORKFLOW_STORAGE_KEY, CLOUD_WORKFLOW_PATH);
@@ -2021,23 +2031,46 @@ export default function MvStudio() {
       const templateResponse = await fetch(`/api/local/workflow?path=${encodeURIComponent(workflowPath)}`);
       const template = await templateResponse.json();
       if (!templateResponse.ok) throw new Error(template.error || `本地 MV 工作流读取失败：${workflowPath}`);
-      const compiled = patchDirectorProject(template, inputs, {
-        ...localDirectorSettings,
-        continuityEnabled: selectedIndexes.length > 1,
-      });
-      validateDirectorReferences(compiled, inputs);
-      const workflow = uiWorkflowToApi(compiled);
-      validateDirectorReferences(workflow, inputs);
-      const queueResponse = await fetch(`/api/local/comfyui/proxy?base=${encodeURIComponent(comfy.url)}&endpoint=${encodeURIComponent("/prompt")}`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ prompt: workflow, client_id: crypto.randomUUID() }),
-      });
-      const queued = await queueResponse.json();
-      if (!queueResponse.ok || queued.error) throw new Error(queued.error?.message || queued.error || "提交 ComfyUI 失败");
-      activeComfyRef.current = { promptId: queued.prompt_id, url: comfy.url };
-      selectedIndexes.forEach((index) => setSegmentGeneration(index, { provider: "local", status: "queued", message: "已进入 ComfyUI 队列" }));
-      await monitorLocal(queued.prompt_id, selectedIndexes, comfy.url);
+      const kind = detectLocalWorkflowKind(template);
+      const orderedIndexes = [...selectedIndexes].sort((a, b) => a - b);
+      if (kind === "digital-human") {
+        for (let offset = 0; offset < inputs.length; offset += 1) {
+          const index = orderedIndexes[offset];
+          const compiled = patchDirectorProject(template, [inputs[offset]], localDirectorSettings);
+          validateDirectorReferences(compiled, [inputs[offset]]);
+          const workflow = uiWorkflowToApi(compiled);
+          validateDirectorReferences(workflow, [inputs[offset]]);
+          setSegmentGeneration(index, { provider: "local", status: "queued", message: inputs.length > 1 ? `提交数字人片段 ${offset + 1}/${inputs.length}` : "已进入 ComfyUI 队列" });
+          const queueResponse = await fetch(`/api/local/comfyui/proxy?base=${encodeURIComponent(comfy.url)}&endpoint=${encodeURIComponent("/prompt")}`, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ prompt: workflow, client_id: crypto.randomUUID() }),
+          });
+          const queued = await queueResponse.json();
+          if (!queueResponse.ok || queued.error) throw new Error(queued.error?.message || queued.error || "提交 ComfyUI 失败");
+          activeComfyRef.current = { promptId: queued.prompt_id, url: comfy.url };
+          setSegmentGeneration(index, { provider: "local", status: "queued", message: "已进入 ComfyUI 队列" });
+          await monitorLocal(queued.prompt_id, [index], comfy.url);
+        }
+      } else {
+        const compiled = patchDirectorProject(template, inputs, {
+          ...localDirectorSettings,
+          continuityEnabled: selectedIndexes.length > 1,
+        });
+        validateDirectorReferences(compiled, inputs);
+        const workflow = uiWorkflowToApi(compiled);
+        validateDirectorReferences(workflow, inputs);
+        const queueResponse = await fetch(`/api/local/comfyui/proxy?base=${encodeURIComponent(comfy.url)}&endpoint=${encodeURIComponent("/prompt")}`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ prompt: workflow, client_id: crypto.randomUUID() }),
+        });
+        const queued = await queueResponse.json();
+        if (!queueResponse.ok || queued.error) throw new Error(queued.error?.message || queued.error || "提交 ComfyUI 失败");
+        activeComfyRef.current = { promptId: queued.prompt_id, url: comfy.url };
+        selectedIndexes.forEach((index) => setSegmentGeneration(index, { provider: "local", status: "queued", message: "已进入 ComfyUI 队列" }));
+        await monitorLocal(queued.prompt_id, selectedIndexes, comfy.url);
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       if (message === "任务已取消") throw error;
@@ -2647,10 +2680,10 @@ export default function MvStudio() {
       {historyOpen && <div className="mv-batch-backdrop" onPointerDown={() => setHistoryOpen(false)}><section className="mv-history-modal" onPointerDown={(event) => event.stopPropagation()}><header><div><small>SAVED MV WORKSPACES</small><h2>历史项目</h2><p>导入前会自动保存当前项目；项目素材、切点、提示词和音轨设置会一起恢复。</p></div><button onClick={() => setHistoryOpen(false)}>×</button></header><div className="mv-history-list">{recentProjects.map((item) => <article key={item.projectId} className={project?.projectId === item.projectId ? "active" : ""}><div><b>{item.projectName}</b><small>{item.sourceName}</small><span>更新于 {item.updatedAt ? new Date(item.updatedAt).toLocaleString() : "未知"}</span></div><dl><div><dt>时长</dt><dd>{clock(Number(item.duration))}</dd></div><div><dt>分段</dt><dd>{item.segments || 1}</dd></div><div><dt>素材</dt><dd>{item.visualAssets}</dd></div><div><dt>前置空白</dt><dd>{Number(item.leadSilenceSec || 0).toFixed(1)}s</dd></div></dl><button disabled={Boolean(busy) || project?.projectId === item.projectId} onClick={() => void importHistoryProject(item.projectId)}>{project?.projectId === item.projectId ? "当前项目" : "一键导入"}</button></article>)}</div>{!recentProjects.length && <p className="mv-empty">还没有已保存的 MV 项目。</p>}</section></div>}
       {batchProvider && <div className="mv-batch-backdrop" onPointerDown={() => setBatchProvider(null)}>
         <section className="mv-batch-modal" onPointerDown={(event) => event.stopPropagation()}>
-          <header><div><small>{batchProvider === "local" ? "LOCAL DIRECTOR BATCH" : "RUNNINGHUB SERIAL BATCH"}</small><h2>{batchProvider === "local" ? "本地连续片段生成" : "云端串行生成"}</h2><p>{batchProvider === "local" ? "选中的连续片段会编译进同一个本地 MV 工作流，并开启段间引导。" : "所选片段将逐个上传、生成和下载；前一段结束后才提交下一段。"}</p></div><button onClick={() => setBatchProvider(null)}>×</button></header>
+          <header><div><small>{batchProvider === "local" ? "LOCAL DIRECTOR BATCH" : "RUNNINGHUB SERIAL BATCH"}</small><h2>{batchProvider === "local" ? "本地连续片段生成" : "云端串行生成"}</h2><p>{batchProvider === "local" ? "默认数字人工作流会按段依次提交（Audio Drive 口型锁定，每段一条成片）。若改回 MiniMaxH3Director 工作流，连续片段仍会编译进同一图并开启段间引导。" : "所选片段将逐个上传、生成和下载；前一段结束后才提交下一段。"}</p></div><button onClick={() => setBatchProvider(null)}>×</button></header>
           <div className="mv-batch-tools"><button onClick={() => setBatchSelection(approvedIndexes(segmentReviews))}>全选已审核</button><button onClick={() => setBatchSelection([])}>清空</button><span>已选择 {batchSelection.length}/{approvedIndexes(segmentReviews).length} 已审核段</span></div>
           <div className="mv-batch-list">{segments.map((segment, index) => { const canSelect = segmentReviews[index] === "approved"; return <label key={segment.index} className={`${batchSelection.includes(index) ? "selected" : ""}${!canSelect ? " disabled" : ""}`}><input type="checkbox" disabled={!canSelect} checked={batchSelection.includes(index)} onChange={() => { if (!canSelect) return; setBatchSelection((current) => current.includes(index) ? current.filter((item) => item !== index) : [...current, index]); }} /><b>SEG {String(segment.index).padStart(2, "0")}</b><span>{clock(segment.start)}–{clock(segment.end)}</span><i>{canSelect ? `${segment.duration.toFixed(3)} 秒` : REVIEW_STATUS_LABEL[segmentReviews[index] || "pending"]}</i></label>; })}</div>
-          <footer><div><small>执行方式</small><b>{batchProvider === "local" ? "本地 MiniMax H3 · 4 步 · 0.6 MP" : "RunningHub · 8 步 · 0.6 MP"}</b>{batchProvider === "runninghub" && <span className="mv-generate-estimate">{formatMvGenerateEstimateLabel(batchGeneratePlan, { loading: rhAccountLoading })}</span>}</div><button disabled={!batchSelection.length || (batchProvider === "runninghub" && Boolean(batchGeneratePlan && !batchGeneratePlan.go))} title={batchProvider === "runninghub" && batchGeneratePlan && !batchGeneratePlan.go ? batchGeneratePlan.reason : undefined} onClick={runBatch}>生成所选 {batchSelection.length} 段</button></footer>
+          <footer><div><small>执行方式</small><b>{batchProvider === "local" ? "本地 MiniMax H3 数字人 · 6 步 · 896×512" : "RunningHub · 8 步 · 0.6 MP"}</b>{batchProvider === "runninghub" && <span className="mv-generate-estimate">{formatMvGenerateEstimateLabel(batchGeneratePlan, { loading: rhAccountLoading })}</span>}</div><button disabled={!batchSelection.length || (batchProvider === "runninghub" && Boolean(batchGeneratePlan && !batchGeneratePlan.go))} title={batchProvider === "runninghub" && batchGeneratePlan && !batchGeneratePlan.go ? batchGeneratePlan.reason : undefined} onClick={runBatch}>生成所选 {batchSelection.length} 段</button></footer>
         </section>
       </div>}
       {workflowConfigOpen && <div className="mv-batch-backdrop" onPointerDown={() => setWorkflowConfigOpen(false)}>
@@ -2663,7 +2696,7 @@ export default function MvStudio() {
               <div className="mv-workflow-actions"><button onClick={() => workflowInputRef.current?.click()}>浏览选择 JSON</button><button className="primary" onClick={() => void validateLocalWorkflowPath()}>检查路径</button><input ref={workflowInputRef} hidden type="file" accept="application/json,.json" onChange={(event) => { const file = event.target.files?.[0]; if (file) void importLocalWorkflow(file, "local"); }} /></div>
               <div className={`mv-workflow-status ${workflowMessage.includes("通过") ? "ok" : workflowMessage && !workflowMessage.includes("正在") && !workflowMessage.includes("修改") ? "error" : ""}`}>{workflowMessage || "当前默认工作流：" + LOCAL_WORKFLOW_PATH}</div>
               <div className="mv-workflow-catalog"><small>已归档本地工作流</small>{workflowCatalog.local.length ? workflowCatalog.local.map((item) => <button key={item.path} className={localWorkflowPath === item.path ? "selected" : ""} onClick={() => rememberWorkflowPath(item.path)}><b>{item.fileName}</b><span>{item.nodeCount} 节点</span></button>) : <span>目录暂无 JSON</span>}</div>
-              <p className="mv-workflow-note">本地生成读取 <code>workspace/workflows/mv/local</code> 下的工作流，需包含 <code>MiniMaxH3Director</code> 节点。</p>
+              <p className="mv-workflow-note">本地生成读取 <code>workspace/workflows/mv/local</code> 下的工作流。默认是 VRGDG Audio Drive 数字人图（<code>MiniMaxH3ReferenceToVideo</code> + <code>VRGDG_MiniMaxH3AudioDrive</code>，源音频锁定口型并封装原声）。也仍支持 <code>MiniMaxH3Director</code> 工作流。</p>
             </> : <>
               <label>云端工作流 JSON 路径<select value={cloudWorkflowPath} onChange={(event) => rememberCloudWorkflowPath(event.target.value)}><option value={CLOUD_WORKFLOW_PATH}>{CLOUD_WORKFLOW_PATH}</option>{workflowCatalog.cloud.filter((item) => item.path !== CLOUD_WORKFLOW_PATH).map((item) => <option key={item.path} value={item.path}>{item.fileName}</option>)}</select><input value={cloudWorkflowPath} onChange={(event) => rememberCloudWorkflowPath(event.target.value)} placeholder="workspace\\workflows\\mv\\cloud\\workflow.json" /></label>
               <label>RunningHub 工作流 ID<input value={cloudWorkflowId} onChange={(event) => rememberCloudWorkflowId(event.target.value)} placeholder="从 RunningHub API 页面复制数字 ID" /></label>
