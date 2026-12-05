@@ -1,12 +1,11 @@
-## 当前最高优先级（2026-12-05）
+## 当前最高优先级（2026-12-06）
 
-已完成：把 VRGDG Audio Drive 数字人工作流接到最新栈，作为本地默认，并补上页面路径迁移与测试。
+已完成：把抽帧 QC 接到 `mv-lipsync-finalize --qc`，以及 MV 页单段官方成片（原曲母带）导出。
 
 下一优先：
-1. 口型试片（云端需 remainPoint ≥ 103；本地可用本夜默认数字人图，须有人声段 + 近脸参考）。
-2. 把 mv-lipsync-qc --video 接到 finalize / MV 页（可选）。
-3. 用卡米拉真实 hops 重跑 81.73–139.94s breath-snap。
-4. open PR 合并卫生（11/15 起多为 compare 链接）。
+1. 口型试片（云端需 remainPoint ≥ 103；本地可用数字人默认图，须有人声段 + 近脸参考；避开已约的梅林任务）。
+2. 用卡米拉真实 hops 重跑 81.73–139.94s breath-snap。
+3. open PR 合并卫生（11/15 起多为 compare 链接）。
 
 # 迭代计划
 
@@ -109,7 +108,8 @@
 - [x] 2026-12-02 伴奏/无人声成片闭口 QC（assessOutputFrameMouth + OPEN_MOUTH_ON_INSTRUMENTAL / MISSING_MOUTH_METRICS；CLI --min-closed-ratio / --require-mouth）
 - [x] 2026-12-03 成片自动抽帧与开口估计（estimateMouthFromRgba + planLipsyncQcFromRgbaFrames + CLI --video；全身块切头框，沙滩不吞脸，无头吉他特写不得把音孔当开口）
 - [x] 2026-12-04 伴奏闭口占比按 mouthKnownCount 计（无脸演奏特写不计入分母；12/03 前奏 0–7.010s 由 3/7 误判改为 3/3 通过）
-- [ ] 下一晚：余额已降至 5.76，仍远低于 10s 门槛 103，补积分后再用 v4 复跑 10s 人声窗查话筒支架并用 mv-lipsync-qc --video 记近脸与开口；可选把抽帧 QC 接到 finalize / MV 页，或用真实 hops 重跑 81.73–139.94s breath-snap；open PR 合并卫生
+- [x] 2026-12-06 封装原曲后自动接抽帧 QC（`planLipsyncFinalizeQc` + CLI `mv-lipsync-finalize --qc` + 单段官方导出；QC 失败默认否决但保留 mux）
+- [ ] 下一晚：余额若仍低于 10s 门槛 103，补积分后再用 folk-solo v4 跑已验证的 10s 人声窗，并用已接线的 `mv-lipsync-finalize --qc` 记录近脸与开口；用卡米拉真实 hops 重跑 81.73–139.94s breath-snap；open PR 合并卫生
 
 
 ## 管理方式
@@ -128,4 +128,5 @@
 - [x] 2026-12-02 伴奏/无人声成片闭口 QC（assessOutputFrameMouth + OPEN_MOUTH_ON_INSTRUMENTAL / MISSING_MOUTH_METRICS；CLI --min-closed-ratio / --require-mouth）
 - [x] 2026-12-03 成片自动抽帧与开口估计（estimateMouthFromRgba + planLipsyncQcFromRgbaFrames + CLI --video；全身块切头框，沙滩不吞脸，无头吉他特写不得把音孔当开口）
 - [x] 2026-12-04 伴奏闭口占比按 mouthKnownCount 计（无脸演奏特写不计入分母；12/03 前奏 0–7.010s 由 3/7 误判改为 3/3 通过）
-- [ ] 下一晚：余额已降至 5.76，仍远低于 10s 门槛 103，补积分后再用 v4 复跑 10s 人声窗查话筒支架并用 mv-lipsync-qc --video 记近脸与开口；可选把抽帧 QC 接到 finalize / MV 页，或用真实 hops 重跑 81.73–139.94s breath-snap；open PR 合并卫生
+- [x] 2026-12-06 封装原曲后自动接抽帧 QC（`planLipsyncFinalizeQc` + CLI `mv-lipsync-finalize --qc` + 单段官方导出；QC 失败默认否决但保留 mux）
+- [ ] 下一晚：余额若仍低于 10s 门槛 103，补积分后再用 folk-solo v4 跑已验证的 10s 人声窗，并用已接线的 `mv-lipsync-finalize --qc` 记录近脸与开口；用卡米拉真实 hops 重跑 81.73–139.94s breath-snap；open PR 合并卫生

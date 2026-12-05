@@ -1,3 +1,25 @@
+# 2026-12-06 00:00 Asia/Shanghai — 封装原曲后自动接抽帧 QC
+
+**模块**：MV / 口型流程优化。抽帧 QC（近脸覆盖与伴奏闭口估计）此前只能另跑 `mv-lipsync-qc --video`，封装原曲的 `mv-lipsync-finalize` 和 MV 页官方导出不会自动带上报告。本夜把两者接上。无新曲风。
+
+**验收标准**：见 docs/superpowers/specs/2026-12-06-mv-lipsync-finalize-qc-design.md（`planLipsyncFinalizeQc` 在 finalize 失败时不要求 QC；finalize 通过后默认 QC 门禁，失败则整体不通过但保留 mux；缺帧且门禁开启为 `MISSING_QC`；`buildLipsyncQcComposeField` 只对单段官方原曲导出返回 purpose；库不引入 node:）。
+
+**完成**
+- lib/mv-lipsync-finalize-qc.mjs（+ d.ts）：planLipsyncFinalizeQc、formatLipsyncFinalizeQcNotice、buildLipsyncQcComposeField
+- CLI `mv-lipsync-finalize --qc`（`--frames-json` / 对已有成片抽帧，默认门禁，`--no-qc-gate` 只报告）
+- `/api/local/mv/compose` 在请求带 `lipsyncQc` 时对输出抽帧并附上报告
+- MV 页单段官方成片（原曲母带）导出与云端整片合成会带上该字段，并把中文 QC 说明追加到提示
+- 测试 scripts/test-mv-lipsync-finalize-qc.mjs 接入 npm test
+
+**验证**：npm test 全绿（exit 0），含新增 test-mv-lipsync-finalize-qc 与既有 test-mv-lipsync-finalize / test-mv-lipsync-qc。先写失败测试（缺少 lib 时报 ERR_MODULE_NOT_FOUND），再实现后转绿。
+
+**15s 口型试片**：今晚**跳过**，0 积分消耗，也未在梅林提交生成。
+- 人声门禁：已验证的卡米拉源曲 176–186s 摘录仍可通过（10.00s，活跃比 0.425）；近脸可沿用卡米拉海边胸像。
+- 云端：只读查询 RunningHub NORMAL 钱包 remainPoint=5.76（remainCoins=0，remainMoney=-0.0130），与 12/04、12/05 预检一致，低于 10s 门槛 103 积分，未上传、未创建任务。
+- 本地：今晚 02:00 Asia/Shanghai 另有「数字人唱歌试跑」定时任务，本夜不启动 ComfyUI、不占显卡，以免影响该试跑。
+
+**下一晚**：钱包达到 103 积分后再用 folk-solo v4 跑已验证的 10s 人声窗，并用本夜接线的 `mv-lipsync-finalize --qc` 记录近脸覆盖与开口估计；用卡米拉真实 hops 重跑 81.73–139.94s breath-snap；open PR 合并卫生仍在（11/15 起分支多为 compare 链接）。
+
 # 2026-12-05 00:00 Asia/Shanghai — 本地默认改为 VRGDG Audio Drive 数字人工作流
 
 **模块**：MV / 口型流程优化。12/03 用户指定把「H3数字人对口型」做成梅林本地默认，以补上参考音频未锁定口型的问题。图已在梅林写出，但提交落在过期分支且页面默认未提交。本夜移植到最新栈 `feature/mv-lipsync-qc-known-ratio`，并补上 MV 页默认路径、localStorage 迁移与测试接线。无新曲风。
