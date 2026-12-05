@@ -30,6 +30,9 @@ import {
   normalizeMvPromptTemplateId,
 } from "../lib/mv-prompt.mjs";
 import { planMvComposeGate } from "../lib/mv-compose-gate.mjs";
+import { planLipsyncFinalize } from "../lib/mv-lipsync-finalize.mjs";
+import { planLipsyncFinalizeQc } from "../lib/mv-lipsync-finalize-qc.mjs";
+import { extractVideoRgbaFrames } from "../lib/mv-lipsync-qc-extract.mjs";
 
 const execFileAsync = promisify(execFile);
 
@@ -552,7 +555,33 @@ async function composeMvVideos(request: any) {
   const silentPath = path.join(outputDir, `${project.projectName || projectId}_无声拼接.mp4`);
   await execFileAsync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", listPath, "-c", "copy", silentPath], { windowsHide: true, timeout: 600000 });
   await execFileAsync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", silentPath, "-ss", String(trimStart), "-t", String(trimEnd - trimStart), "-i", sourcePath, "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-shortest", outputPath], { windowsHide: true, timeout: 600000 });
-  return { outputPath, videoCount: videos.length, audioPath: sourcePath, ok: true, compose: gate.compose, alignment: gate.alignment };
+  const result: any = { outputPath, videoCount: videos.length, audioPath: sourcePath, ok: true, compose: gate.compose, alignment: gate.alignment };
+  if (request.lipsyncQc) {
+    const qcReq = request.lipsyncQc === true ? {} : request.lipsyncQc;
+    const purpose = String(qcReq.purpose || "vocal");
+    const qcGate = qcReq.gate !== false;
+    const finalize = planLipsyncFinalize({
+      videoPath: outputPath,
+      audioPath: sourcePath,
+      startSec: trimStart,
+      endSec: trimEnd,
+      sourceAudioDuration: sourceInfo.duration,
+      videoDuration: trimEnd - trimStart,
+    });
+    let rgbaFrames: any[] | undefined;
+    try {
+      rgbaFrames = extractVideoRgbaFrames(outputPath, { fps: Number(qcReq.fps) > 0 ? Number(qcReq.fps) : 1 });
+    } catch {
+      rgbaFrames = undefined;
+    }
+    result.lipsyncFinalizeQc = planLipsyncFinalizeQc({
+      finalize,
+      rgbaFrames,
+      purpose,
+      gate: qcGate,
+    });
+  }
+  return result;
 }
 
 function allowedPath(value: string, allowTemplate = false) {

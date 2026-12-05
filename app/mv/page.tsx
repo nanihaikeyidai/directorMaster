@@ -39,6 +39,7 @@ import {
   serializeActiveGeneration,
 } from "../../lib/mv-generation-resume.mjs";
 import { planMvComposeGate } from "../../lib/mv-compose-gate.mjs";
+import { buildLipsyncQcComposeField, formatLipsyncFinalizeQcNotice } from "../../lib/mv-lipsync-finalize-qc.mjs";
 import { planMvCutPrecheck } from "../../lib/mv-cut-precheck.mjs";
 import { parseLyricImportText, planMvLyricImportUi } from "../../lib/mv-lyric-import-ui.mjs";
 import { computeEnergyHops, mixToMono } from "../../lib/mv-energy-hops.mjs";
@@ -1644,19 +1645,22 @@ export default function MvStudio() {
     try {
       let composedOutputPath = cachedPreviewPath;
       let composedVideoCount = segments.length;
+      let lipsyncFinalizeQc: any = null;
       if (!composedOutputPath) {
         const videos = segments.map((_, index) => segmentVideoFor(index)!.outputPath);
         const gate = planMvComposeGate(buildMvComposeGateInput(videos, audioMode, "export"));
         if (!gate.ok) throw new Error(gate.reason);
+        const lipsyncQc = buildLipsyncQcComposeField({ segmentCount: videos.length, audioMode, coverage: notes[0]?.coverage });
         const response = await fetch("/api/local/mv/compose", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ projectId: project.projectId, videos, trimStart: trimRange.start, trimEnd: trimRange.end || project.duration, audioMode }),
+          body: JSON.stringify({ projectId: project.projectId, videos, trimStart: trimRange.start, trimEnd: trimRange.end || project.duration, audioMode, ...(lipsyncQc ? { lipsyncQc } : {}) }),
         });
         const composed = await response.json();
         if (!response.ok) throw new Error(composed.error || "视频合并失败");
         composedOutputPath = composed.outputPath;
         composedVideoCount = composed.videoCount || segments.length;
+        lipsyncFinalizeQc = composed.lipsyncFinalizeQc;
       }
       if (!composedOutputPath) throw new Error("没有可导出的完整视频缓存");
 
@@ -1692,12 +1696,13 @@ export default function MvStudio() {
           throw new Error(`导出文件校验失败：应为 ${expectedSize} 字节，实际 ${savedFile.size} 字节`);
       }
 
-      setResult((current: any) => ({ ...(current || {}), finalVideoPath: composedOutputPath }));
-      setNotice(browserDownloadFallback
+      setResult((current: any) => ({ ...(current || {}), finalVideoPath: composedOutputPath, lipsyncFinalizeQc }));
+      const exportNotice = browserDownloadFallback
         ? `已按${audioLabel}导出 ${composedVideoCount} 段视频，浏览器已开始下载：${outputName}`
         : directoryHandle
           ? `已按${audioLabel}导出 ${composedVideoCount} 段视频到目录「${directoryHandle.name}」：${outputName}`
-          : `已按${audioLabel}导出 ${composedVideoCount} 段视频到所选文件：${fileHandle.name}`);
+          : `已按${audioLabel}导出 ${composedVideoCount} 段视频到所选文件：${fileHandle.name}`;
+      setNotice(lipsyncFinalizeQc ? `${exportNotice} ${formatLipsyncFinalizeQcNotice(lipsyncFinalizeQc)}` : exportNotice);
     } catch (error) {
       await activeWritable?.abort?.().catch(() => undefined);
       setNotice(error instanceof Error ? error.message : String(error));
@@ -2165,11 +2170,13 @@ export default function MvStudio() {
         });
         const gate = planMvComposeGate(buildMvComposeGateInput(videosForAll, "source", "export"));
         if (!gate.ok) throw new Error(gate.reason);
-        const composeResponse = await fetch("/api/local/mv/compose", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: project?.projectId, videos: videosForAll, trimStart: trimRange.start, trimEnd: trimRange.end || project?.duration }) });
+        const lipsyncQc = buildLipsyncQcComposeField({ segmentCount: videosForAll.length, audioMode: "source", coverage: notes[0]?.coverage });
+        const composeResponse = await fetch("/api/local/mv/compose", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: project?.projectId, videos: videosForAll, trimStart: trimRange.start, trimEnd: trimRange.end || project?.duration, ...(lipsyncQc ? { lipsyncQc } : {}) }) });
         const composed = await composeResponse.json();
         if (!composeResponse.ok) throw new Error(composed.error || "完整 MV 合成失败");
-        setResult((current: any) => ({ ...(current || {}), finalVideoPath: composed.outputPath }));
-        setNotice(`云端分段全部完成，已使用原始音乐合成完整 MV（${outputs.length} 段）`);
+        setResult((current: any) => ({ ...(current || {}), finalVideoPath: composed.outputPath, lipsyncFinalizeQc: composed.lipsyncFinalizeQc }));
+        const qcNotice = composed.lipsyncFinalizeQc ? ` ${formatLipsyncFinalizeQcNotice(composed.lipsyncFinalizeQc)}` : "";
+        setNotice(`云端分段全部完成，已使用原始音乐合成完整 MV（${outputs.length} 段）${qcNotice}`);
       }
       if (outputs.length !== inputs.length) setNotice(`云端串行任务已处理 ${selectedIndexes.length} 个片段`);
     } catch (error) {
