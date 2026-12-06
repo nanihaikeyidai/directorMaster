@@ -18,6 +18,8 @@ import { extractMusicSignalsFromHops, probeMusicSignals } from '../lib/mv-music-
 import { applyCharacterPackToAssets, appendIdentityLockToPrompt, buildCharacterConsistencyPack, formatCharacterPackReport } from '../lib/mv-character-consistency.mjs';
 import { listCharacterRefPaths } from '../lib/mv-character-consistency-fs.mjs';
 import { detectLocalWorkflowKind, patchDigitalHumanWorkflow, validateDigitalHumanReferences } from '../lib/mv-local-digital-human.mjs';
+import { runSongSplit, writeSongSplitArtifacts } from '../lib/mv-song-split-run.mjs';
+import { planSongSplits } from '../lib/mv-song-split.mjs';
 
 const argv = process.argv.slice(2);
 const command = argv.shift() || 'help';
@@ -801,6 +803,55 @@ function mvCutCheck() {
   return checkMvCuts(input);
 }
 
+function mvSongSplit() {
+  const audio = option('audio', '');
+  const out = option('out', '');
+  const transcriptIn = option('transcript', '');
+  if (!audio) throw new Error('mv-song-split 需要 --audio <file>（可用 --transcript <json> 复用已有转写，跳过模型）');
+  const numberOption = (name, fallback) => {
+    const raw = option(name, '');
+    if (raw === '') return fallback;
+    const value = Number(raw);
+    if (!Number.isFinite(value) || value <= 0) throw new Error(`--${name} 必须是正数`);
+    return value;
+  };
+  const result = runSongSplit({
+    audio,
+    out: out || path.join(DIRECTOR_WORKSPACE, 'workspace', 'song-split'),
+    transcriptIn,
+    language: option('language', 'Chinese'),
+    segmentSeconds: numberOption('segment-seconds', 5),
+    maxDurationSec: numberOption('max-duration', 14),
+    minDurationSec: numberOption('min-duration', 2),
+    minGapSec: numberOption('min-gap', 0.18),
+    nodeRoot: option('node-root', ''),
+  });
+  writeSongSplitArtifacts(result);
+  return result;
+}
+
+function mvSongSplitPlan() {
+  const transcriptPath = option('transcript', '');
+  if (!transcriptPath) throw new Error('mv-song-split-plan 需要 --transcript <r2t2.json>（离线规划，可调 --max-duration）');
+  const transcript = loadJsonFile('transcript', transcriptPath);
+  const hopsPath = option('hops', '');
+  const hops = hopsPath ? loadJsonFile('hops', hopsPath) : [];
+  const numberOption = (name, fallback) => {
+    const raw = option(name, '');
+    if (raw === '') return fallback;
+    const value = Number(raw);
+    if (!Number.isFinite(value) || value <= 0) throw new Error(`--${name} 必须是正数`);
+    return value;
+  };
+  return planSongSplits({
+    transcript,
+    hops: Array.isArray(hops) ? hops : (hops?.hops || []),
+    maxDurationSec: numberOption('max-duration', 14),
+    minDurationSec: numberOption('min-duration', 2),
+    minGapSec: numberOption('min-gap', 0.18),
+  });
+}
+
 function subtitleCommand() {
   const cuesPath = option('cues');
   const outDir = option('out');
@@ -1205,6 +1256,17 @@ try {
     console.log(JSON.stringify(report, null, 2));
     if (!report.ok) process.exitCode = 1;
   }
+  else if (command === 'mv-song-split') {
+    const result = mvSongSplit();
+    const { _artifacts, ...publicResult } = result;
+    console.log(JSON.stringify(publicResult, null, 2));
+    if (!result.ok) process.exitCode = 1;
+  }
+  else if (command === 'mv-song-split-plan') {
+    const report = mvSongSplitPlan();
+    console.log(JSON.stringify(report, null, 2));
+    if (!report.ok) process.exitCode = 1;
+  }
   else if (command === 'mv-generate') {
     const watch = argv.includes('--watch');
     const dryRun = argv.includes('--dry-run') || !watch;
@@ -1233,7 +1295,7 @@ try {
     console.log(JSON.stringify(result, null, 2));
     if (result.preflight && !result.preflight.go) process.exitCode = 1;
   }
-  else console.log('MV Master CLI (director-master)\n  discover\n  index --root <dir>\n  skill-task --kind screenplay --script <file> [--brief <text>]\n  skill-task --kind shotlist --script <file> --platform "MiniMax H3" --confirmed true [--assets <dir>]\n  prepare --spec <project.json> --out <workflow.json>\n  run --spec <project.json> [--watch]\n  status --id <prompt-id>\n  mv-cut --audio <music.wav> --project <name> --cuts 8.4,21.7 --notes <segments.json> --people <dir> --scenes <dir> [--template band|folk-solo|folk-duo|piano-ballad|rock-solo|dance-edm|rap-hiphop] [--vocal-start <sec>] [--asset-meta <descriptions.json>] [--lyrics cues.json] [--hops-json hops.json] [--snap-cuts] [--tolerance 0.12]\n  mv-templates   # 列出可用 MV 提示词模板（id/label/version）\n  mv-lipsync-prep (--audio <file>|--hops-json <file>) [--person <image>] [--ref <path> ...] [--dir <folder>] [--duration 15] [--workflow-id ID] [--center-skin 0.2] [--face-height-ratio 0.4] [--json]\n  mv-lipsync-preflight <同 mv-lipsync-prep 参数> [--account-json file] [--ledger ledger.json] [--date YYYY-MM-DD] [--min-coins 400] [--json]   # 提交前预检：人声/近脸 + 钱包 + 每日 1 成功/1 技术重试\n  mv-lipsync-ledger --ledger ledger.json --status success|failed [--failure-kind technical|selection|reference] [--task-id ID] [--coins N] [--date YYYY-MM-DD]\n  mv-lipsync-finalize --video <file> --audio <file> [--start <sec>] [--end <sec>] [--out <file>] [--workflow-id ID|alias] [--dry-run] [--json]\n  mv-recommend [--audio <file>|--hops-json <file>] [--bpm N] [--vocal-density sparse|medium|dense|NUMBER] [--energy low|medium|high] [--instruments csv] [--performers N] [--hints "..."] [--json]\n  mv-character-pack (--ref <path> [--ref <path>...] | --dir <folder>) [--json]\n  mv-generate --project <id|project.json> [--dry-run|--watch] [--workflow-id ID] [--out dir] [--coins-per-sec 24] [--reserve-coins 0] [--account-json file]   # 上传前硬门禁：段 prompt/音频/参考图齐全 + 钱包 ≥ 预估币数\n  voice-generate --ref <voice.wav> --text <台词> --character <角色> --emotion <情绪描述> --consent true [--watch]\n  voice-generate --ref <voice.wav> --batch <dialogue.json> --consent true [--watch]\n  voice-status --id <job-id>\n  redub --video <file> --consent true [--name <id>] [--script <script.json>] [--skip-separate] [--stop-after extract|separate|transcribe|refs|tts]\n  redub --stage init|extract|separate|transcribe|script|refs|tts|mix --job <id> [--script <file>] [--consent true]\n  subtitle --cues <cues.json> --out <dir> [--langs zh,en] [--basename subtitles]\n  subtitle --video <file>   # V0: 无 cues 且无 RUNNINGHUB_API_KEY 时明确报错，不调用云端\n  mv-align-check --manifest <segments.json> [--tolerance 0.08] [--require-video] [--require-audio|--no-require-audio]\n  mv-compose-check --manifest <segments.json> [--tolerance 0.08] [--require-original-audio|--no-require-original-audio] [--require-video|--no-require-video]\n  mv-compose-gate --manifest <json> [--audio-mode source|video|both] [--purpose preview|export] [--tolerance 0.08] [--json]\n  mv-cut-check --cuts <t1,t2,...> [--lyrics cues.json] [--hops-json hops.json|--audio file] [--tolerance 0.12] [--duration SEC] [--json]');
+  else console.log('MV Master CLI (director-master)\n  discover\n  index --root <dir>\n  skill-task --kind screenplay --script <file> [--brief <text>]\n  skill-task --kind shotlist --script <file> --platform "MiniMax H3" --confirmed true [--assets <dir>]\n  prepare --spec <project.json> --out <workflow.json>\n  run --spec <project.json> [--watch]\n  status --id <prompt-id>\n  mv-cut --audio <music.wav> --project <name> --cuts 8.4,21.7 --notes <segments.json> --people <dir> --scenes <dir> [--template band|folk-solo|folk-duo|piano-ballad|rock-solo|dance-edm|rap-hiphop] [--vocal-start <sec>] [--asset-meta <descriptions.json>] [--lyrics cues.json] [--hops-json hops.json] [--snap-cuts] [--tolerance 0.12]\n  mv-templates   # 列出可用 MV 提示词模板（id/label/version）\n  mv-lipsync-prep (--audio <file>|--hops-json <file>) [--person <image>] [--ref <path> ...] [--dir <folder>] [--duration 15] [--workflow-id ID] [--center-skin 0.2] [--face-height-ratio 0.4] [--json]\n  mv-lipsync-preflight <同 mv-lipsync-prep 参数> [--account-json file] [--ledger ledger.json] [--date YYYY-MM-DD] [--min-coins 400] [--json]   # 提交前预检：人声/近脸 + 钱包 + 每日 1 成功/1 技术重试\n  mv-lipsync-ledger --ledger ledger.json --status success|failed [--failure-kind technical|selection|reference] [--task-id ID] [--coins N] [--date YYYY-MM-DD]\n  mv-lipsync-finalize --video <file> --audio <file> [--start <sec>] [--end <sec>] [--out <file>] [--workflow-id ID|alias] [--dry-run] [--json]\n  mv-recommend [--audio <file>|--hops-json <file>] [--bpm N] [--vocal-density sparse|medium|dense|NUMBER] [--energy low|medium|high] [--instruments csv] [--performers N] [--hints "..."] [--json]\n  mv-character-pack (--ref <path> [--ref <path>...] | --dir <folder>) [--json]\n  mv-generate --project <id|project.json> [--dry-run|--watch] [--workflow-id ID] [--out dir] [--coins-per-sec 24] [--reserve-coins 0] [--account-json file]   # 上传前硬门禁：段 prompt/音频/参考图齐全 + 钱包 ≥ 预估币数\n  voice-generate --ref <voice.wav> --text <台词> --character <角色> --emotion <情绪描述> --consent true [--watch]\n  voice-generate --ref <voice.wav> --batch <dialogue.json> --consent true [--watch]\n  voice-status --id <job-id>\n  redub --video <file> --consent true [--name <id>] [--script <script.json>] [--skip-separate] [--stop-after extract|separate|transcribe|refs|tts]\n  redub --stage init|extract|separate|transcribe|script|refs|tts|mix --job <id> [--script <file>] [--consent true]\n  subtitle --cues <cues.json> --out <dir> [--langs zh,en] [--basename subtitles]\n  subtitle --video <file>   # V0: 无 cues 且无 RUNNINGHUB_API_KEY 时明确报错，不调用云端\n  mv-align-check --manifest <segments.json> [--tolerance 0.08] [--require-video] [--require-audio|--no-require-audio]\n  mv-compose-check --manifest <segments.json> [--tolerance 0.08] [--require-original-audio|--no-require-original-audio] [--require-video|--no-require-video]\n  mv-compose-gate --manifest <json> [--audio-mode source|video|both] [--purpose preview|export] [--tolerance 0.08] [--json]\n  mv-cut-check --cuts <t1,t2,...> [--lyrics cues.json] [--hops-json hops.json|--audio file] [--tolerance 0.12] [--duration SEC] [--json]\n  mv-song-split --audio <file> [--out dir] [--language Chinese] [--segment-seconds 5] [--max-duration 14] [--transcript existing.json] [--node-root dir]   # Confucius4-R2T2 分句：转写→VAD 间隙∩能量谷→输出 cuts/segments\n  mv-song-split-plan --transcript <r2t2.json> [--hops hops.json] [--max-duration 14] [--min-duration 2] [--min-gap 0.18]   # 离线重规划切点（不跑模型）');
 } catch (error) {
   console.error('[director-master] ' + (error instanceof Error ? error.message : String(error)));
   process.exitCode = 1;
