@@ -1,3 +1,24 @@
+# 2026-12-08 00:00 Asia/Shanghai — 人声段开口 QC
+
+**模块**：MV / 口型流程优化。伴奏段已能拦住「没人声时嘴巴还在动」，但人声段此前只查近脸覆盖：脸够大、嘴巴几乎一直闭合也会通过。这评不了「有人声演唱但对不上口型」。本夜补上开口门禁。无新曲风。12/07 未留下独立迭代记录，本夜直接基于 12/06 栈顶继续。
+
+**验收标准**：见 docs/superpowers/specs/2026-12-08-mv-lipsync-qc-vocal-open-design.md（近脸通过且 mouthKnownCount ≥ minFrames 时，openMouthRatio 须 ≥ 默认 0.2，否则 CLOSED_MOUTH_ON_VOCAL；无指标默认跳过开口检查；--require-mouth 时缺指标为 MISSING_MOUTH_METRICS；近脸失败优先于开口；库不引入 node:）。
+
+**完成**
+- lib/mv-lipsync-qc.mjs（+ d.ts）：openMouthCount / openMouthRatio / minOpenMouthRatio；人声开口门禁与 CLOSED_MOUTH_ON_VOCAL
+- CLI `mv-lipsync-qc` / `mv-lipsync-finalize --qc` 增加 `--min-open-ratio`；人声文本改为「近脸/开口 QC」
+- `planLipsyncFinalizeQc` 透传 minOpenMouthRatio
+- 测试 scripts/test-mv-lipsync-qc.mjs、scripts/test-mv-lipsync-finalize-qc.mjs 扩展已接入 npm test
+
+**验证**：npm test 全绿（exit 0），含扩展后的 test-mv-lipsync-qc 与 test-mv-lipsync-finalize-qc。先写失败测试（缺 DEFAULT_LIPSYNC_QC_MIN_OPEN_MOUTH_RATIO 导出；全闭口近脸人声窗仍通过），再实现后转绿。
+
+**15s 口型试片**：今晚**跳过**，0 积分消耗，也未在梅林提交生成。
+- 人声门禁：已验证的卡米拉源曲 176–186s 摘录仍可通过（10.00s，活跃比 0.425）；近脸可沿用卡米拉海边胸像。
+- 云端：只读查询 RunningHub NORMAL 钱包 remainPoint=5.76（remainCoins=0，remainMoney=-0.0130），与 12/04–12/06 预检一致，低于 10s 门槛 103 积分，未上传、未创建任务。
+- 本地：梅林本机 disconnected，未启动 ComfyUI、不占显卡。12/06 02:00 数字人试跑曾因 comfy-kitchen 缺 int8_decode 失败，本夜不改 Spark / comfy-kitchen 环境。
+
+**下一晚**：钱包达到 103 积分后再用 folk-solo v4 跑已验证的 10s 人声窗，并用已接线的 `mv-lipsync-finalize --qc` 记录近脸覆盖与开口占比；用卡米拉真实 hops 重跑 81.73–139.94s breath-snap；open PR 合并卫生仍在（11/15 起分支多为 compare 链接）。
+
 # 2026-12-06 00:00 Asia/Shanghai — 封装原曲后自动接抽帧 QC
 
 **模块**：MV / 口型流程优化。抽帧 QC（近脸覆盖与伴奏闭口估计）此前只能另跑 `mv-lipsync-qc --video`，封装原曲的 `mv-lipsync-finalize` 和 MV 页官方导出不会自动带上报告。本夜把两者接上。无新曲风。

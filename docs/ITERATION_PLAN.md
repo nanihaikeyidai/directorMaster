@@ -1,9 +1,9 @@
-## 当前最高优先级（2026-12-06）
+## 当前最高优先级（2026-12-08）
 
-已完成：把抽帧 QC 接到 `mv-lipsync-finalize --qc`，以及 MV 页单段官方成片（原曲母带）导出。
+已完成：人声段开口 QC（`CLOSED_MOUTH_ON_VOCAL`），接到 `mv-lipsync-qc` 与 `mv-lipsync-finalize --qc`。
 
 下一优先：
-1. 口型试片（云端需 remainPoint ≥ 103；本地可用数字人默认图，须有人声段 + 近脸参考；避开已约的梅林任务）。
+1. 口型试片（云端需 remainPoint ≥ 103；本地可用数字人默认图，须有人声段 + 近脸参考；梅林需在线且环境可用）。
 2. 用卡米拉真实 hops 重跑 81.73–139.94s breath-snap。
 3. open PR 合并卫生（11/15 起多为 compare 链接）。
 
@@ -109,7 +109,8 @@
 - [x] 2026-12-03 成片自动抽帧与开口估计（estimateMouthFromRgba + planLipsyncQcFromRgbaFrames + CLI --video；全身块切头框，沙滩不吞脸，无头吉他特写不得把音孔当开口）
 - [x] 2026-12-04 伴奏闭口占比按 mouthKnownCount 计（无脸演奏特写不计入分母；12/03 前奏 0–7.010s 由 3/7 误判改为 3/3 通过）
 - [x] 2026-12-06 封装原曲后自动接抽帧 QC（`planLipsyncFinalizeQc` + CLI `mv-lipsync-finalize --qc` + 单段官方导出；QC 失败默认否决但保留 mux）
-- [ ] 下一晚：余额若仍低于 10s 门槛 103，补积分后再用 folk-solo v4 跑已验证的 10s 人声窗，并用已接线的 `mv-lipsync-finalize --qc` 记录近脸与开口；用卡米拉真实 hops 重跑 81.73–139.94s breath-snap；open PR 合并卫生
+- [x] 2026-12-08 人声段开口 QC（openMouthRatio 默认门槛 0.2 + CLOSED_MOUTH_ON_VOCAL；CLI --min-open-ratio；透传到 finalize --qc）
+- [ ] 下一晚：余额若仍低于 10s 门槛 103，补积分后再用 folk-solo v4 跑已验证的 10s 人声窗，并用已接线的 `mv-lipsync-finalize --qc` 记录近脸与开口占比；用卡米拉真实 hops 重跑 81.73–139.94s breath-snap；open PR 合并卫生
 
 
 ## 管理方式
@@ -129,4 +130,5 @@
 - [x] 2026-12-03 成片自动抽帧与开口估计（estimateMouthFromRgba + planLipsyncQcFromRgbaFrames + CLI --video；全身块切头框，沙滩不吞脸，无头吉他特写不得把音孔当开口）
 - [x] 2026-12-04 伴奏闭口占比按 mouthKnownCount 计（无脸演奏特写不计入分母；12/03 前奏 0–7.010s 由 3/7 误判改为 3/3 通过）
 - [x] 2026-12-06 封装原曲后自动接抽帧 QC（`planLipsyncFinalizeQc` + CLI `mv-lipsync-finalize --qc` + 单段官方导出；QC 失败默认否决但保留 mux）
-- [ ] 下一晚：余额若仍低于 10s 门槛 103，补积分后再用 folk-solo v4 跑已验证的 10s 人声窗，并用已接线的 `mv-lipsync-finalize --qc` 记录近脸与开口；用卡米拉真实 hops 重跑 81.73–139.94s breath-snap；open PR 合并卫生
+- [x] 2026-12-08 人声段开口 QC（openMouthRatio 默认门槛 0.2 + CLOSED_MOUTH_ON_VOCAL；CLI --min-open-ratio；透传到 finalize --qc）
+- [ ] 下一晚：余额若仍低于 10s 门槛 103，补积分后再用 folk-solo v4 跑已验证的 10s 人声窗，并用已接线的 `mv-lipsync-finalize --qc` 记录近脸与开口占比；用卡米拉真实 hops 重跑 81.73–139.94s breath-snap；open PR 合并卫生
