@@ -3,6 +3,7 @@ import type { FaceCloseUpAssessment } from './mv-face-closeup.d.ts';
 export const DEFAULT_LIPSYNC_QC_MIN_CLOSEUP_RATIO: number;
 export const DEFAULT_LIPSYNC_QC_MIN_FRAMES: number;
 export const DEFAULT_LIPSYNC_QC_MIN_CLOSED_MOUTH_RATIO: number;
+export const DEFAULT_LIPSYNC_QC_MIN_OPEN_MOUTH_RATIO: number;
 export const DEFAULT_LIPSYNC_QC_MOUTH_OPEN_RATIO_MAX: number;
 
 export type LipsyncQcFrameInput = {
@@ -50,9 +51,13 @@ export type LipsyncQcPlan = {
   /** closedMouthCount / mouthKnownCount; 0 when no mouth metrics are present. */
   closedMouthRatio: number;
   minClosedMouthRatio: number;
+  openMouthCount: number;
+  /** openMouthCount / mouthKnownCount; 0 when no mouth metrics are present. */
+  openMouthRatio: number;
+  minOpenMouthRatio: number;
   mouthCheck?: 'skipped' | 'checked';
   frames: LipsyncQcFrameResult[];
-  code?: 'MISSING_FRAMES' | 'LOW_CLOSEUP_COVERAGE' | 'MISSING_MOUTH_METRICS' | 'OPEN_MOUTH_ON_INSTRUMENTAL';
+  code?: 'MISSING_FRAMES' | 'LOW_CLOSEUP_COVERAGE' | 'MISSING_MOUTH_METRICS' | 'OPEN_MOUTH_ON_INSTRUMENTAL' | 'CLOSED_MOUTH_ON_VOCAL';
 };
 
 export function assessOutputFrameCloseUp(frame?: LipsyncQcFrameInput): FaceCloseUpAssessment;
@@ -65,5 +70,6 @@ export function planLipsyncQc(input?: {
   minCloseUpRatio?: number;
   minFrames?: number;
   minClosedMouthRatio?: number;
+  minOpenMouthRatio?: number;
   requireMouthMetrics?: boolean;
 }): LipsyncQcPlan;

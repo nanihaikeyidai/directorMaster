@@ -1097,6 +1097,8 @@ function mvLipsyncQc() {
   if (minFrames !== '') input.minFrames = Number(minFrames);
   const minClosed = option('min-closed-ratio', '');
   if (minClosed !== '') input.minClosedMouthRatio = Number(minClosed);
+  const minOpen = option('min-open-ratio', '');
+  if (minOpen !== '') input.minOpenMouthRatio = Number(minOpen);
   if (flag('require-mouth')) input.requireMouthMetrics = true;
   if (videoPath) {
     const fpsRaw = option('fps', '');
@@ -1120,19 +1122,24 @@ function printMvLipsyncQc(plan) {
     console.log(JSON.stringify(plan, null, 2));
     return;
   }
-  const title = plan.purpose === 'instrumental' ? '口型试片闭口 QC' : '口型试片近脸 QC';
+  const title = plan.purpose === 'instrumental' ? '口型试片闭口 QC' : '口型试片近脸/开口 QC';
   console.log(plan.ok ? title + '：通过' : title + '：未通过');
   console.log('理由：' + plan.reason);
   if (plan.code) console.log('代码：' + plan.code);
   console.log('目的：' + plan.purpose);
   console.log('近脸：' + plan.closeUpCount + '/' + plan.frameCount + '（占比 ' + Number(plan.closeUpRatio).toFixed(2) + '，门槛 ' + plan.minCloseUpRatio + '）');
+  const known = plan.mouthKnownCount != null ? plan.mouthKnownCount : plan.frameCount;
+  const unknown = Math.max(0, plan.frameCount - known);
+  const unknownNote = unknown > 0 ? '，另 ' + unknown + ' 帧无指标不计' : '';
   if (plan.closedMouthCount != null) {
     const closedRatio = Number(plan.closedMouthRatio || 0).toFixed(2);
     const mouthNote = plan.mouthCheck === 'skipped' ? '未检查' : ('门槛 ' + plan.minClosedMouthRatio);
-    const known = plan.mouthKnownCount != null ? plan.mouthKnownCount : plan.frameCount;
-    const unknown = Math.max(0, plan.frameCount - known);
-    const unknownNote = unknown > 0 ? '，另 ' + unknown + ' 帧无指标不计' : '';
     console.log('闭口：' + plan.closedMouthCount + '/' + known + '（占比 ' + closedRatio + '，' + mouthNote + unknownNote + '）');
+  }
+  if (plan.purpose !== 'instrumental' && plan.openMouthCount != null) {
+    const openRatio = Number(plan.openMouthRatio || 0).toFixed(2);
+    const mouthNote = plan.mouthCheck === 'skipped' ? '未检查' : ('门槛 ' + plan.minOpenMouthRatio);
+    console.log('开口：' + plan.openMouthCount + '/' + known + '（占比 ' + openRatio + '，' + mouthNote + unknownNote + '）');
   }
 }
 
@@ -1150,6 +1157,8 @@ function attachLipsyncFinalizeQc(finalize) {
   if (minFrames !== '') input.minFrames = Number(minFrames);
   const minClosed = option('min-closed-ratio', '');
   if (minClosed !== '') input.minClosedMouthRatio = Number(minClosed);
+  const minOpen = option('min-open-ratio', '');
+  if (minOpen !== '') input.minOpenMouthRatio = Number(minOpen);
   if (flag('require-mouth')) input.requireMouthMetrics = true;
   const framesPath = option('frames-json', '');
   if (framesPath) {
@@ -1413,7 +1422,7 @@ try {
     console.log(JSON.stringify(result, null, 2));
     if (result.preflight && !result.preflight.go) process.exitCode = 1;
   }
-  else console.log('MV Master CLI (director-master)\n  discover\n  index --root <dir>\n  skill-task --kind screenplay --script <file> [--brief <text>]\n  skill-task --kind shotlist --script <file> --platform "MiniMax H3" --confirmed true [--assets <dir>]\n  prepare --spec <project.json> --out <workflow.json>\n  run --spec <project.json> [--watch]\n  status --id <prompt-id>\n  mv-cut --audio <music.wav> --project <name> --people <dir> --scenes <dir> [--cuts 8.4,21.7] [--notes <segments.json>] [--template band|folk-solo|folk-duo|piano-ballad|rock-solo|dance-edm|rap-hiphop] [--vocal-start <sec>] [--asset-meta <descriptions.json>] [--lyrics cues.json] [--vocal-map map.json] [--hops-json hops.json] [--snap-cuts] [--tolerance 0.12]  # 省略 --cuts 且提供 --lyrics 时按歌词语句分段；无歌词而提供 --vocal-map 时按人声/伴奏覆盖分段（无人声闭口不对脸）\n  mv-templates   # 列出可用 MV 提示词模板（id/label/version）\n  mv-lipsync-prep (--audio <file>|--hops-json <file>) [--person <image>] [--ref <path> ...] [--dir <folder>] [--duration 15] [--workflow-id ID] [--center-skin 0.2] [--face-height-ratio 0.4] [--json]\n  mv-lipsync-preflight <同 mv-lipsync-prep 参数> [--account-json file] [--ledger ledger.json] [--date YYYY-MM-DD] [--min-coins 400] [--json]   # 提交前预检：人声/近脸 + 钱包 + 每日 1 成功/1 技术重试\n  mv-lipsync-ledger --ledger ledger.json --status success|failed [--failure-kind technical|selection|reference] [--task-id ID] [--coins N] [--date YYYY-MM-DD]\n  mv-lipsync-finalize [--video <file> --audio <file> --qc [--frames-json <file>|--qc-video <file>] [--purpose vocal|instrumental] [--no-qc-gate]] --video <file> --audio <file> [--start <sec>] [--end <sec>] [--out <file>] [--workflow-id ID|alias] [--dry-run] [--json]\n  mv-lipsync-qc (--frames-json <frames.json>|--video <file> [--fps 1] [--ss SEC] [--duration SEC]) [--purpose vocal|instrumental] [--min-ratio 0.6] [--min-frames 3] [--min-closed-ratio 0.8] [--require-mouth] [--json]   # 成片近脸/闭口 QC，--video 时自动抽帧并估计开口\n  mv-vocal-plan (--map <vocal-map.json>|--hops-json <hops.json>) [--duration SEC] [--max-segment 15] [--min-instrumental 2] [--json]   # 按人声/伴奏覆盖规划切段，无人声段闭口且不对脸\n  mv-recommend [--audio <file>|--hops-json <file>] [--bpm N] [--vocal-density sparse|medium|dense|NUMBER] [--energy low|medium|high] [--instruments csv] [--performers N] [--hints "..."] [--json]\n  mv-character-pack (--ref <path> [--ref <path>...] | --dir <folder>) [--json]\n  mv-generate --project <id|project.json> [--dry-run|--watch] [--workflow-id ID] [--out dir] [--coins-per-sec 24] [--reserve-coins 0] [--account-json file]   # 上传前硬门禁：段 prompt/音频/参考图齐全 + 钱包 ≥ 预估币数\n  voice-generate --ref <voice.wav> --text <台词> --character <角色> --emotion <情绪描述> --consent true [--watch]\n  voice-generate --ref <voice.wav> --batch <dialogue.json> --consent true [--watch]\n  voice-status --id <job-id>\n  redub --video <file> --consent true [--name <id>] [--script <script.json>] [--skip-separate] [--stop-after extract|separate|transcribe|refs|tts]\n  redub --stage init|extract|separate|transcribe|script|refs|tts|mix --job <id> [--script <file>] [--consent true]\n  subtitle --cues <cues.json> --out <dir> [--langs zh,en] [--basename subtitles]\n  subtitle --video <file>   # V0: 无 cues 且无 RUNNINGHUB_API_KEY 时明确报错，不调用云端\n  mv-align-check --manifest <segments.json> [--tolerance 0.08] [--require-video] [--require-audio|--no-require-audio]\n  mv-compose-check --manifest <segments.json> [--tolerance 0.08] [--require-original-audio|--no-require-original-audio] [--require-video|--no-require-video]\n  mv-compose-gate --manifest <json> [--audio-mode source|video|both] [--purpose preview|export] [--tolerance 0.08] [--json]\n  mv-cut-check --cuts <t1,t2,...> [--lyrics cues.json] [--hops-json hops.json|--audio file] [--tolerance 0.12] [--duration SEC] [--json]');
+  else console.log('MV Master CLI (director-master)\n  discover\n  index --root <dir>\n  skill-task --kind screenplay --script <file> [--brief <text>]\n  skill-task --kind shotlist --script <file> --platform "MiniMax H3" --confirmed true [--assets <dir>]\n  prepare --spec <project.json> --out <workflow.json>\n  run --spec <project.json> [--watch]\n  status --id <prompt-id>\n  mv-cut --audio <music.wav> --project <name> --people <dir> --scenes <dir> [--cuts 8.4,21.7] [--notes <segments.json>] [--template band|folk-solo|folk-duo|piano-ballad|rock-solo|dance-edm|rap-hiphop] [--vocal-start <sec>] [--asset-meta <descriptions.json>] [--lyrics cues.json] [--vocal-map map.json] [--hops-json hops.json] [--snap-cuts] [--tolerance 0.12]  # 省略 --cuts 且提供 --lyrics 时按歌词语句分段；无歌词而提供 --vocal-map 时按人声/伴奏覆盖分段（无人声闭口不对脸）\n  mv-templates   # 列出可用 MV 提示词模板（id/label/version）\n  mv-lipsync-prep (--audio <file>|--hops-json <file>) [--person <image>] [--ref <path> ...] [--dir <folder>] [--duration 15] [--workflow-id ID] [--center-skin 0.2] [--face-height-ratio 0.4] [--json]\n  mv-lipsync-preflight <同 mv-lipsync-prep 参数> [--account-json file] [--ledger ledger.json] [--date YYYY-MM-DD] [--min-coins 400] [--json]   # 提交前预检：人声/近脸 + 钱包 + 每日 1 成功/1 技术重试\n  mv-lipsync-ledger --ledger ledger.json --status success|failed [--failure-kind technical|selection|reference] [--task-id ID] [--coins N] [--date YYYY-MM-DD]\n  mv-lipsync-finalize [--video <file> --audio <file> --qc [--frames-json <file>|--qc-video <file>] [--purpose vocal|instrumental] [--no-qc-gate]] --video <file> --audio <file> [--start <sec>] [--end <sec>] [--out <file>] [--workflow-id ID|alias] [--dry-run] [--json]\n  mv-lipsync-qc (--frames-json <frames.json>|--video <file> [--fps 1] [--ss SEC] [--duration SEC]) [--purpose vocal|instrumental] [--min-ratio 0.6] [--min-frames 3] [--min-closed-ratio 0.8] [--min-open-ratio 0.2] [--require-mouth] [--json]   # 成片近脸/闭口/开口 QC，--video 时自动抽帧并估计开口\n  mv-vocal-plan (--map <vocal-map.json>|--hops-json <hops.json>) [--duration SEC] [--max-segment 15] [--min-instrumental 2] [--json]   # 按人声/伴奏覆盖规划切段，无人声段闭口且不对脸\n  mv-recommend [--audio <file>|--hops-json <file>] [--bpm N] [--vocal-density sparse|medium|dense|NUMBER] [--energy low|medium|high] [--instruments csv] [--performers N] [--hints "..."] [--json]\n  mv-character-pack (--ref <path> [--ref <path>...] | --dir <folder>) [--json]\n  mv-generate --project <id|project.json> [--dry-run|--watch] [--workflow-id ID] [--out dir] [--coins-per-sec 24] [--reserve-coins 0] [--account-json file]   # 上传前硬门禁：段 prompt/音频/参考图齐全 + 钱包 ≥ 预估币数\n  voice-generate --ref <voice.wav> --text <台词> --character <角色> --emotion <情绪描述> --consent true [--watch]\n  voice-generate --ref <voice.wav> --batch <dialogue.json> --consent true [--watch]\n  voice-status --id <job-id>\n  redub --video <file> --consent true [--name <id>] [--script <script.json>] [--skip-separate] [--stop-after extract|separate|transcribe|refs|tts]\n  redub --stage init|extract|separate|transcribe|script|refs|tts|mix --job <id> [--script <file>] [--consent true]\n  subtitle --cues <cues.json> --out <dir> [--langs zh,en] [--basename subtitles]\n  subtitle --video <file>   # V0: 无 cues 且无 RUNNINGHUB_API_KEY 时明确报错，不调用云端\n  mv-align-check --manifest <segments.json> [--tolerance 0.08] [--require-video] [--require-audio|--no-require-audio]\n  mv-compose-check --manifest <segments.json> [--tolerance 0.08] [--require-original-audio|--no-require-original-audio] [--require-video|--no-require-video]\n  mv-compose-gate --manifest <json> [--audio-mode source|video|both] [--purpose preview|export] [--tolerance 0.08] [--json]\n  mv-cut-check --cuts <t1,t2,...> [--lyrics cues.json] [--hops-json hops.json|--audio file] [--tolerance 0.12] [--duration SEC] [--json]');
 } catch (error) {
   console.error('[director-master] ' + (error instanceof Error ? error.message : String(error)));
   process.exitCode = 1;

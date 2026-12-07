@@ -30,6 +30,7 @@ export function planLipsyncFinalizeQc(input?: {
   minCloseUpRatio?: number;
   minFrames?: number;
   minClosedMouthRatio?: number;
+  minOpenMouthRatio?: number;
   requireMouthMetrics?: boolean;
   gate?: boolean;
 }): LipsyncFinalizeQcPlan;

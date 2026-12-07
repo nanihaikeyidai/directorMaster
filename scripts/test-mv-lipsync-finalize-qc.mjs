@@ -54,6 +54,16 @@ function openInstrumentalFrame(tSec) {
   };
 }
 
+
+function openCloseFrame(tSec, extras = {}) {
+  return closeFrame(tSec, {
+    mouthClosed: false,
+    mouthOpen: true,
+    mouthOpenRatio: 0.7,
+    ...extras,
+  });
+}
+
 function okFinalize(overrides = {}) {
   return planLipsyncFinalize({
     videoPath: '/tmp/nightly-trial.mp4',
@@ -89,7 +99,7 @@ function runCli(args) {
 // --- vocal close-up frames + passing finalize => overall pass ---
 {
   const finalize = okFinalize();
-  const frames = [closeFrame(0), closeFrame(1), closeFrame(2), closeFrame(3)];
+  const frames = [openCloseFrame(0), openCloseFrame(1), openCloseFrame(2), openCloseFrame(3)];
   const plan = planLipsyncFinalizeQc({ finalize, frames, purpose: 'vocal' });
   assert.equal(finalize.ok, true);
   assert.equal(plan.ok, true);
@@ -164,6 +174,19 @@ function runCli(args) {
   assert.equal(plan.ok, false);
   assert.equal(plan.qc?.code, 'OPEN_MOUTH_ON_INSTRUMENTAL');
   assert.ok(plan.mux);
+}
+
+
+// --- vocal closed mouths + gate => fail, mux kept ---
+{
+  const finalize = okFinalize();
+  const frames = [closeFrame(0), closeFrame(1), closeFrame(2), closeFrame(3)];
+  const plan = planLipsyncFinalizeQc({ finalize, frames, purpose: 'vocal' });
+  assert.equal(plan.ok, false);
+  assert.equal(plan.qc?.ok, false);
+  assert.equal(plan.qc?.code, 'CLOSED_MOUTH_ON_VOCAL');
+  assert.ok(plan.mux);
+  assert.equal(plan.mux.outPath, finalize.mux.outPath);
 }
 
 // --- precomputed qc report is attached as-is ---
@@ -261,7 +284,7 @@ function runCli(args) {
   writeFileSync(
     framesPath,
     JSON.stringify({
-      frames: [closeFrame(0), closeFrame(1), closeFrame(2), closeFrame(3)],
+      frames: [openCloseFrame(0), openCloseFrame(1), openCloseFrame(2), openCloseFrame(3)],
     }),
   );
   const result = runCli([

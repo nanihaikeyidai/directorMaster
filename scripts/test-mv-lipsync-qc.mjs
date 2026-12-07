@@ -8,6 +8,7 @@ import {
   DEFAULT_LIPSYNC_QC_MIN_CLOSEUP_RATIO,
   DEFAULT_LIPSYNC_QC_MIN_FRAMES,
   DEFAULT_LIPSYNC_QC_MIN_CLOSED_MOUTH_RATIO,
+  DEFAULT_LIPSYNC_QC_MIN_OPEN_MOUTH_RATIO,
   DEFAULT_LIPSYNC_QC_MOUTH_OPEN_RATIO_MAX,
   assessOutputFrameCloseUp,
   assessOutputFrameMouth,
@@ -44,6 +45,7 @@ function wideOpen(tSec, extra = {}) {
   assert.equal(DEFAULT_LIPSYNC_QC_MIN_CLOSEUP_RATIO, 0.6);
   assert.equal(DEFAULT_LIPSYNC_QC_MIN_FRAMES, 3);
   assert.equal(DEFAULT_LIPSYNC_QC_MIN_CLOSED_MOUTH_RATIO, 0.8);
+  assert.equal(DEFAULT_LIPSYNC_QC_MIN_OPEN_MOUTH_RATIO, 0.2);
   assert.equal(DEFAULT_LIPSYNC_QC_MOUTH_OPEN_RATIO_MAX, 0.25);
 }
 
@@ -171,6 +173,9 @@ function wideOpen(tSec, extra = {}) {
   assert.equal(report.frames.length, 10);
   assert.equal(report.frames[0].ok, true);
   assert.equal(report.frames[3].ok, false);
+  assert.equal(report.mouthCheck, 'skipped');
+  assert.equal(report.openMouthCount, 0);
+  assert.equal(report.openMouthRatio, 0);
 }
 
 // --- all mid-shots fail coverage ---
@@ -310,6 +315,79 @@ function wideOpen(tSec, extra = {}) {
   assert.match(report.reason, /嘴巴|闭口|指标/);
 }
 
+
+// --- vocal all-closed close-ups fail even when coverage passes ---
+{
+  const frames = Array.from({ length: 5 }, (_, i) => closeFrame(i, { mouthClosed: true }));
+  const report = planLipsyncQc({ frames, purpose: 'vocal' });
+  assert.equal(report.ok, false);
+  assert.equal(report.code, 'CLOSED_MOUTH_ON_VOCAL');
+  assert.equal(report.mouthCheck, 'checked');
+  assert.equal(report.purpose, 'vocal');
+  assert.equal(report.closeUpCount, 5);
+  assert.equal(report.openMouthCount, 0);
+  assert.equal(report.mouthKnownCount, 5);
+  assert.equal(report.openMouthRatio, 0);
+  assert.equal(report.minOpenMouthRatio, 0.2);
+  assert.match(report.reason, /开口|闭口|人声/);
+  assert.match(report.reason, /0\/5/);
+}
+
+// --- vocal 1 open / 4 closed meets default 0.2 threshold ---
+{
+  const frames = [
+    closeFrame(0, { mouthOpen: true }),
+    closeFrame(1, { mouthClosed: true }),
+    closeFrame(2, { mouthClosed: true }),
+    closeFrame(3, { mouthClosed: true }),
+    closeFrame(4, { mouthClosed: true }),
+  ];
+  const report = planLipsyncQc({ frames, purpose: 'vocal' });
+  assert.equal(report.ok, true);
+  assert.equal(report.code, undefined);
+  assert.equal(report.mouthCheck, 'checked');
+  assert.equal(report.openMouthCount, 1);
+  assert.equal(report.mouthKnownCount, 5);
+  assert.equal(report.openMouthRatio, 0.2);
+  assert.equal(report.minOpenMouthRatio, 0.2);
+  assert.match(report.reason, /开口/);
+}
+
+// --- mid-shots stay LOW_CLOSEUP_COVERAGE even if mouths are open ---
+{
+  const frames = Array.from({ length: 5 }, (_, i) => midFrame(i, { mouthOpen: true }));
+  const report = planLipsyncQc({ frames, purpose: 'vocal' });
+  assert.equal(report.ok, false);
+  assert.equal(report.code, 'LOW_CLOSEUP_COVERAGE');
+  assert.equal(report.openMouthCount, 5);
+}
+
+// --- requireMouthMetrics fails vocal when there are no mouth signals ---
+{
+  const frames = Array.from({ length: 5 }, (_, i) => closeFrame(i));
+  const report = planLipsyncQc({ frames, purpose: 'vocal', requireMouthMetrics: true });
+  assert.equal(report.ok, false);
+  assert.equal(report.code, 'MISSING_MOUTH_METRICS');
+  assert.equal(report.mouthCheck, 'checked');
+  assert.match(report.reason, /嘴巴|指标/);
+}
+
+// --- partial mouth metrics without requireMouthMetrics skip the open-mouth gate ---
+{
+  const frames = [
+    closeFrame(0, { mouthClosed: true }),
+    closeFrame(1),
+    closeFrame(2),
+    closeFrame(3),
+    closeFrame(4),
+  ];
+  const report = planLipsyncQc({ frames, purpose: 'vocal' });
+  assert.equal(report.ok, true);
+  assert.equal(report.mouthCheck, 'skipped');
+  assert.equal(report.mouthKnownCount, 1);
+  assert.equal(report.code, undefined);
+}
+
 // --- CLI ---
 {
   const dir = mkdtempSync(path.join(tmpdir(), 'mv-lipsync-qc-'));
@@ -398,6 +476,41 @@ function wideOpen(tSec, extra = {}) {
     assert.equal(guitarText.status, 0, guitarText.stderr || guitarText.stdout);
     assert.match(guitarText.stdout, /3\/3/);
     assert.doesNotMatch(guitarText.stdout, /3\/7/);
+
+    const vocalClosedPath = path.join(dir, 'vocal-closed.json');
+    writeFileSync(vocalClosedPath, JSON.stringify({
+      purpose: 'vocal',
+      frames: Array.from({ length: 5 }, (_, i) => closeFrame(i, { mouthClosed: true })),
+    }));
+    const vocalClosedRun = runCli(['mv-lipsync-qc', '--frames-json', vocalClosedPath, '--json']);
+    assert.equal(vocalClosedRun.status, 1);
+    const vocalClosedJson = JSON.parse(vocalClosedRun.stdout);
+    assert.equal(vocalClosedJson.ok, false);
+    assert.equal(vocalClosedJson.code, 'CLOSED_MOUTH_ON_VOCAL');
+    assert.equal(vocalClosedJson.openMouthRatio, 0);
+
+    const vocalClosedText = runCli(['mv-lipsync-qc', '--frames-json', vocalClosedPath]);
+    assert.equal(vocalClosedText.status, 1);
+    assert.match(vocalClosedText.stdout, /近脸\/开口 QC：未通过/);
+    assert.match(vocalClosedText.stdout, /开口：0\/5/);
+
+    const vocalOpenPath = path.join(dir, 'vocal-open.json');
+    writeFileSync(vocalOpenPath, JSON.stringify({
+      purpose: 'vocal',
+      frames: [
+        closeFrame(0, { mouthOpen: true }),
+        closeFrame(1, { mouthClosed: true }),
+        closeFrame(2, { mouthClosed: true }),
+        closeFrame(3, { mouthClosed: true }),
+        closeFrame(4, { mouthClosed: true }),
+      ],
+    }));
+    const vocalOpenRun = runCli(['mv-lipsync-qc', '--frames-json', vocalOpenPath, '--json']);
+    assert.equal(vocalOpenRun.status, 0, vocalOpenRun.stderr || vocalOpenRun.stdout);
+    const vocalOpenJson = JSON.parse(vocalOpenRun.stdout);
+    assert.equal(vocalOpenJson.ok, true);
+    assert.equal(vocalOpenJson.openMouthRatio, 0.2);
+    assert.equal(vocalOpenJson.minOpenMouthRatio, 0.2);
 
   } finally {
     rmSync(dir, { recursive: true, force: true });
