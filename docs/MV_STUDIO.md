@@ -116,6 +116,19 @@ CLI 与页面执行相同的 15 秒硬校验，并生成相同目录结构。页
 
 每段提示词按 `subject_definitions`、`summary`、`retention_analysis`、`detailed_description`、`overall_soundscape`、`non_diegetic_music` 六个区域生成。歌词保留原文并放入 `<d>...</d>`，音频被声明为权威节奏与演唱来源；默认禁止替换音乐、虚构台词、字幕、歌词字卡、身份漂移和跨段空间跳变。
 
+### 本地梅林工作流 MV 制作
+
+用本地 ComfyUI 的梅林数字人对口型工作流（`H3数字人对口型-VRGDG-AudioDrive-Meilin-*`）出片时，走专用 skill `.agents/skills/meilin-mv/SKILL.md`。它沉淀了本地实测的画面质量与连续性方案，适用于任意曲风，不绑定特定歌曲或角色：
+
+- **工作流改造**：关闭 MysticXXX 欧美化 LoRA、把 `ref_image_size` 从 `match` 改 `max` 提升身份保真；所有改造另存新工作流 JSON，spec 的 `workflow` 字段指向它，原模板不动。
+- **硬约束提示词**：正面光（脸最亮、无阴影、头发无轮廓光）、种族身份锁定（如亚洲脸细长内双/低鼻梁/薄唇）、头顶完整入画，写进六段式提示词的对应段落。
+- **参考图 pad**：特写参考图做成「人物缩小 + 顶部留白」，解决头顶裁切；留白力度按验收迭代。
+- **三机位交叉剪辑**：中景 / 脸特写 / 侧特写按歌词句界轮换，避免单镜头一直播。
+- **段间续接**：用官方 `MiniMaxH3AddGuide` 把上一段末 N 帧锚定到下一段，接缝帧差实测从 52.92 降到 8.23；同机位相邻段才续接，跨机位硬切。
+- **质量门禁**：每个变量（身份/光线/种族/构图/续接）单独生成、单独验收确认，一次反馈 = 一次修改 = 一次生成，全部锁定后才串行跑完整 MV。
+
+详见 `.agents/skills/meilin-mv/`（SKILL.md + reference/ + templates/ + scripts/）。
+
 ### 声音驱动演唱
 
 - `<Audio 1>` 必须来自当前 SOURCE TRACK 的实时导出，不读取旧分段缓存；文件名包含源音频版本号，服务端还会校验 `sourcePath`、源版本与导出时长。

@@ -1,0 +1,36 @@
+{
+  "workflow": "F:/Work-Fisher纯净包2026.8.7/ComfyUI/user/default/workflows/H3数字人对口型-VRGDG-AudioDrive-Meilin-asianface-maxref-896x512.json",
+  "settings": {
+    "frameRate": 24,
+    "width": 896,
+    "height": 512,
+    "steps": 6,
+    "seed": 801,
+    "sampler": "res_multistep",
+    "shiftVideo": 12,
+    "shiftAudio": 3
+  },
+  "segments": [
+    {
+      "id": "shot-01-medium",
+      "finalPrompt": "subject_definitions:\n<Picture 1> is the character identity reference: use her face shape, nose, lips, jawline and hair. The clothing and background in Picture 1 are NOT used.\n<Picture 2> is the scene reference: lock the location only.\n<Audio 1> is the source vocal performance for this shot. Mouth shape, breathing, and phrasing must stay in sync with <Audio 1>.\n\n[在此插入 PROMPT_BLOCKS.md 块 B 种族锁定 + 块 E 口型]\n\nsummary:\n[写死机位/景别 + 插入块 A 正面光 + 块 C 头顶完整]\n\nretention_analysis:\n[块 B 重复句 + 块 D 机位锁定 + 光线恒定]\n\ndetailed_description:\n[可执行拍摄描述：一个机位、景别、朝向、动作、口型 + 块 A + 块 C]\n\noverall_soundscape:\nFollow <Audio 1> exactly for lip motion and timing; do not add extra voices or repeated syllables.\n\nnon_diegetic_music:\nNone.",
+      "assets": [
+        {
+          "mediaType": "image",
+          "fileName": "person_pad.png",
+          "path": "workspace\\mv\\<项目>\\assets\\人物\\person_pad.png"
+        },
+        {
+          "mediaType": "image",
+          "fileName": "scene.png",
+          "path": "workspace\\mv\\<项目>\\assets\\场景\\scene.png"
+        },
+        {
+          "mediaType": "audio",
+          "fileName": "segment-01.wav",
+          "path": "workspace\\mv\\<项目>\\segments\\segment-01.wav"
+        }
+      ]
+    }
+  ]
+}
