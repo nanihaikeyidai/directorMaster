@@ -5,6 +5,7 @@ export const DEFAULT_MAX_SEGMENT_SEC: number;
 export const DEFAULT_MIN_INSTRUMENTAL_SEC: number;
 export const DEFAULT_MIN_PROMINENCE_DB: number;
 export const DEFAULT_MIN_SNAP_SEC: number;
+export const DEFAULT_MIN_USABLE_VOCAL_SEC: number;
 
 export type VocalCoverageRegion = {
   start: number;
@@ -56,4 +57,5 @@ export function planVocalCoverageSegments(input?: {
   hopSec?: number;
   minProminenceDb?: number;
   minSnapSec?: number;
+  minUsableVocalSec?: number;
 }): VocalCoveragePlan;
