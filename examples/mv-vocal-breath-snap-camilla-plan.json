@@ -1,0 +1,206 @@
+{
+  "source": "examples/mv-vocal-map-camilla.json + real Camilla full-song hops (0.25s)",
+  "date": "2026-12-09",
+  "timezone": "Asia/Shanghai",
+  "params": {
+    "maxSegmentSec": 15,
+    "minInstrumentalSec": 2,
+    "minUsableVocalSec": 2
+  },
+  "ok": true,
+  "reason": "已按人声覆盖分成 19 段",
+  "durationSec": 223.35997916666668,
+  "cuts": [
+    7.01,
+    21.74,
+    36.63,
+    50.43,
+    65.11,
+    77.07,
+    81.73,
+    96.25,
+    111,
+    121,
+    135.75,
+    140.59,
+    155.25,
+    170.25,
+    181.9,
+    185.12,
+    199,
+    214.92
+  ],
+  "segments": [
+    {
+      "index": 1,
+      "start": 0,
+      "end": 7.01,
+      "duration": 7.01,
+      "kind": "instrumental",
+      "coverage": "instrumental-wide",
+      "cutReason": "instrumental-gap"
+    },
+    {
+      "index": 2,
+      "start": 7.01,
+      "end": 21.74,
+      "duration": 14.73,
+      "kind": "vocal",
+      "coverage": "singing-closeup",
+      "cutReason": "vocal-pack"
+    },
+    {
+      "index": 3,
+      "start": 21.74,
+      "end": 36.63,
+      "duration": 14.89,
+      "kind": "vocal",
+      "coverage": "singing-closeup",
+      "cutReason": "vocal-pack"
+    },
+    {
+      "index": 4,
+      "start": 36.63,
+      "end": 50.43,
+      "duration": 13.8,
+      "kind": "vocal",
+      "coverage": "singing-closeup",
+      "cutReason": "vocal-pack"
+    },
+    {
+      "index": 5,
+      "start": 50.43,
+      "end": 65.11,
+      "duration": 14.68,
+      "kind": "vocal",
+      "coverage": "singing-closeup",
+      "cutReason": "vocal-pack"
+    },
+    {
+      "index": 6,
+      "start": 65.11,
+      "end": 77.07,
+      "duration": 11.96,
+      "kind": "vocal",
+      "coverage": "singing-closeup",
+      "cutReason": "vocal-pack"
+    },
+    {
+      "index": 7,
+      "start": 77.07,
+      "end": 81.73,
+      "duration": 4.66,
+      "kind": "vocal",
+      "coverage": "singing-closeup",
+      "cutReason": "vocal-pack"
+    },
+    {
+      "index": 8,
+      "start": 81.73,
+      "end": 96.25,
+      "duration": 14.52,
+      "kind": "vocal",
+      "coverage": "singing-closeup",
+      "cutReason": "breath-snap"
+    },
+    {
+      "index": 9,
+      "start": 96.25,
+      "end": 111,
+      "duration": 14.75,
+      "kind": "vocal",
+      "coverage": "singing-closeup",
+      "cutReason": "breath-snap"
+    },
+    {
+      "index": 10,
+      "start": 111,
+      "end": 121,
+      "duration": 10,
+      "kind": "vocal",
+      "coverage": "singing-closeup",
+      "cutReason": "breath-snap"
+    },
+    {
+      "index": 11,
+      "start": 121,
+      "end": 135.75,
+      "duration": 14.75,
+      "kind": "vocal",
+      "coverage": "singing-closeup",
+      "cutReason": "breath-snap"
+    },
+    {
+      "index": 12,
+      "start": 135.75,
+      "end": 140.59,
+      "duration": 4.84,
+      "kind": "vocal",
+      "coverage": "singing-closeup",
+      "cutReason": "vocal-pack"
+    },
+    {
+      "index": 13,
+      "start": 140.59,
+      "end": 155.25,
+      "duration": 14.66,
+      "kind": "vocal",
+      "coverage": "singing-closeup",
+      "cutReason": "breath-snap"
+    },
+    {
+      "index": 14,
+      "start": 155.25,
+      "end": 170.25,
+      "duration": 15,
+      "kind": "vocal",
+      "coverage": "singing-closeup",
+      "cutReason": "breath-snap"
+    },
+    {
+      "index": 15,
+      "start": 170.25,
+      "end": 181.9,
+      "duration": 11.65,
+      "kind": "vocal",
+      "coverage": "singing-closeup",
+      "cutReason": "vocal-pack"
+    },
+    {
+      "index": 16,
+      "start": 181.9,
+      "end": 185.12,
+      "duration": 3.22,
+      "kind": "instrumental",
+      "coverage": "instrumental-wide",
+      "cutReason": "instrumental-gap"
+    },
+    {
+      "index": 17,
+      "start": 185.12,
+      "end": 199,
+      "duration": 13.88,
+      "kind": "vocal",
+      "coverage": "singing-closeup",
+      "cutReason": "breath-snap"
+    },
+    {
+      "index": 18,
+      "start": 199,
+      "end": 214.92,
+      "duration": 15.92,
+      "kind": "vocal",
+      "coverage": "singing-closeup",
+      "cutReason": "breath-snap"
+    },
+    {
+      "index": 19,
+      "start": 214.92,
+      "end": 223.36,
+      "duration": 8.44,
+      "kind": "instrumental",
+      "coverage": "instrumental-wide",
+      "cutReason": "instrumental-gap"
+    }
+  ]
+}

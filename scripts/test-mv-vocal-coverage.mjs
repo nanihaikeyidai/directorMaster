@@ -8,6 +8,7 @@ import { instrumentalCoverageNote } from '../lib/mv-lyric-segments.mjs';
 import {
   DEFAULT_MAX_SEGMENT_SEC,
   DEFAULT_MIN_INSTRUMENTAL_SEC,
+  DEFAULT_MIN_USABLE_VOCAL_SEC,
   planVocalCoverageSegments,
   findBreathPoints,
   regionsFromEnergyHops,
@@ -299,6 +300,90 @@ function makeSteadyVocalHops(durationSec, hopSec = 0.25, quietRanges = []) {
   }
 }
 
+
+
+assert.equal(DEFAULT_MIN_USABLE_VOCAL_SEC, 2);
+
+// Short leftover vocal after breath-snap is absorbed into the previous vocal.
+{
+  const regions = [{ start: 0, end: 40, vocal: true }];
+  const hops = makeSteadyVocalHops(40, 0.25, [[13.5, 14.25], [28.0, 28.75], [38.5, 38.75]]);
+  const planned = planVocalCoverageSegments({
+    regions,
+    durationSec: 40,
+    hops,
+    maxSegmentSec: 15,
+  });
+  assert.equal(planned.ok, true);
+  const shortVocals = planned.segments.filter((s) => s.kind === 'vocal' && s.duration < 2 - 1e-6);
+  assert.equal(shortVocals.length, 0, JSON.stringify(planned.segments.map((s) => [s.start, s.end, s.duration, s.cutReason])));
+  assert.ok(planned.segments.some((s) => s.cutReason === 'breath-snap'));
+}
+
+// minUsableVocalSec: 0 keeps a short residual vocal tail.
+{
+  const regions = [{ start: 0, end: 16, vocal: true }];
+  const hops = makeSteadyVocalHops(16, 0.25, [[14.0, 14.25]]);
+  const off = planVocalCoverageSegments({
+    regions,
+    durationSec: 16,
+    hops,
+    maxSegmentSec: 15,
+    minUsableVocalSec: 0,
+  });
+  assert.equal(off.ok, true);
+  const residual = off.segments.filter((s) => s.kind === 'vocal' && s.duration < 2 - 1e-6);
+  assert.equal(residual.length, 1, JSON.stringify(off.segments));
+  assert.ok(Math.abs(residual[0].duration - 1.75) < 0.26);
+  const on = planVocalCoverageSegments({
+    regions,
+    durationSec: 16,
+    hops,
+    maxSegmentSec: 15,
+  });
+  assert.equal(on.ok, true);
+  assert.equal(on.segments.filter((s) => s.kind === 'vocal' && s.duration < 2 - 1e-6).length, 0);
+  assert.equal(on.segments.length, 1);
+  assert.ok(Math.abs(on.segments[0].end - 16) < 0.02);
+}
+
+// CLI --map + --hops-json must enable breath-snap (parity with mv-cut).
+{
+  const dir = mkdtempSync(path.join(tmpdir(), 'mv-vocal-map-hops-'));
+  try {
+    const hopsPath = path.join(dir, 'hops.json');
+    const hops = makeSteadyVocalHops(60, 0.25, [
+      [14.0, 14.25],
+      [29.0, 29.25],
+      [44.0, 44.25],
+      [54.0, 54.25],
+    ]);
+    // Stretch camilla-like: one long vocal region that needs snaps.
+    const mapPath = path.join(dir, 'map.json');
+    writeFileSync(mapPath, JSON.stringify({
+      duration: 60,
+      regions: [
+        { vocal: false, start: 0, end: 5 },
+        { vocal: true, start: 5, end: 58 },
+        { vocal: false, start: 58, end: 60 },
+      ],
+    }));
+    writeFileSync(hopsPath, JSON.stringify({ duration: 60, hops }));
+    const withHops = runCli(['mv-vocal-plan', '--map', mapPath, '--hops-json', hopsPath, '--json']);
+    assert.equal(withHops.status, 0, withHops.stderr || withHops.stdout);
+    const snapped = JSON.parse(withHops.stdout);
+    assert.equal(snapped.ok, true);
+    assert.ok(snapped.segments.some((s) => s.cutReason === 'breath-snap'), JSON.stringify(snapped.segments.map((s) => s.cutReason)));
+
+    const mapOnly = runCli(['mv-vocal-plan', '--map', mapPath, '--json']);
+    assert.equal(mapOnly.status, 0, mapOnly.stderr || mapOnly.stdout);
+    const hard = JSON.parse(mapOnly.stdout);
+    assert.ok(hard.segments.some((s) => s.cutReason === 'max-duration'));
+    assert.ok(!hard.segments.some((s) => s.cutReason === 'breath-snap'));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
 
 console.log('test-mv-vocal-coverage: ok');
 
