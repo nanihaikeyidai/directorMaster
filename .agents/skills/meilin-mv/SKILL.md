@@ -46,6 +46,8 @@ LIGHTING IS HARD FRONTAL, NOT BACKLIT: a strong key light sits directly beside t
 
 验收标准：脸是画面最亮区、脸上无阴影、头发无发光边缘、肩臂无后方亮边。
 
+**全身/远景机位必须换成全身版光线块**（`LIGHTING IS HARD FRONTAL ON HER WHOLE BODY ... lit from the FRONT from head to toe ... Her whole body is BRIGHTER than the background`）。脸部版在全身镜头里会漏——模型只打亮脸，给身体加逆光轮廓光。全身版要把受光部位逐项列全（脸/颈/肩/胸/腹/双臂/双手/双腿/双脚），并额外否定身体轮廓光。全文与差异见 [reference/PROMPT_BLOCKS.md](reference/PROMPT_BLOCKS.md) 块 A2。
+
 ### 改造 3 — 种族/身份硬约束（当人物是亚洲脸时）
 
 在 `subject_definitions` 之后插入最高优先级约束块，并在 `retention_analysis` 重复一句：
@@ -83,15 +85,22 @@ She is East Asian. Her face MUST match <Picture 1> EXACTLY in bone structure and
 
 避免「一个镜头一直播」，按歌词句界轮换：
 
-| 机位 | 参考图 | 构图 |
-|---|---|---|
-| 中景 | pad 版正面/全身图 | 人物完整、头顶留白、乐器/道具完整 |
-| 脸部近景 | pad 版正面图 | 正脸、点头完整、嘴部可读 |
-| 侧面近景 | pad 版侧面图 | 3/4 侧面朝画面一侧、点头完整 |
+| 机位 | 参考图 | 构图 | 光线块 |
+|---|---|---|---|
+| 全身正面 | pad 版全身图 | 头到脚完整、头顶与脚下留白 | 块 A2 全身版 |
+| 中景 | pad 版正面/全身图 | 人物完整、头顶留白、乐器/道具完整 | 块 A 脸部版 |
+| 脸部近景 | pad 版正面图 | 正脸、点头完整、嘴部可读 | 块 A 脸部版 |
+| 侧面近景 | pad 版侧面图 | 3/4 侧面朝画面一侧、点头完整 | 块 A 脸部版 |
 
 每个机位单独做 spec（独立 seed），但都用同一套改造后的工作流。机位切换点对齐歌词句界；续接只在**同机位相邻段**之间做，跨机位切换用硬切（本来就换视角，接缝不敏感）。
 
 ## 提示词结构（spec 六段式）
+
+**先判定段落类型再写提示词**：用 `scripts/classify_sections.py` 读歌词 SRT + 分段切点，自动分辨每段是**前奏 / 间奏 / 尾奏 / 演唱 / 纯器乐**，并输出段内无人声空隙。不同类型套不同模板，模板全文见 [reference/SECTION_TEMPLATES.md](reference/SECTION_TEMPLATES.md)。前奏/独立间奏/尾奏优先不出脸；演唱段内的前奏空隙、句间间奏、段尾尾奏必须闭嘴（块 0 置顶）。
+
+```bash
+python .agents/skills/meilin-mv/scripts/classify_sections.py --srt <歌词.srt> --cuts 0,9,20,36.2,... --out sections.json
+```
 
 沿用 `docs/MV_STUDIO.md` 的六段：`subject_definitions` / `summary` / `retention_analysis` / `detailed_description` / `overall_soundscape` / `non_diegetic_music`。梅林本地版要点：
 
@@ -105,6 +114,7 @@ She is East Asian. Her face MUST match <Picture 1> EXACTLY in bone structure and
 ## 标准流程（分阶段，每阶段门禁）
 
 1. **Phase 1 需求锁定**：曲风、人物、场景、BGM 文件、歌词/唱句切点、目标时长、画幅。切分沿用 `docs/mv-song-split.md`，单段 ≤15s。
+1.5. **Phase 1.5 段落判定（必做）**：跑 `scripts/classify_sections.py`，得到每段类型（前奏/间奏/尾奏/演唱/纯器乐）与段内无人声空隙，据此选模板（`reference/SECTION_TEMPLATES.md`）。切点尽量避开唱句中间；≥3s 的无人声空隙优先单独切段。
 2. **Phase 2 素材准备**：人物（正面/侧面/全身）+ 场景图；pad 版参考图；逐段 WAV。**先确认参考图是目标种族的同一人**。
 3. **Phase 3 工作流改造**：另存改造 1–4 的工作流（登记表见 `reference/WORKFLOW_MODIFICATIONS.md`）。
 4. **Phase 4 质量变量逐项验证**（关键，不可跳过）：用同一段 6s 音频依次单独验证并目视+数值验收——
@@ -121,6 +131,7 @@ She is East Asian. Her face MUST match <Picture 1> EXACTLY in bone structure and
 
 ## 硬性规则
 
+- **前奏 / 间奏 / 尾奏必须闭嘴（最高优先级）**：音频里没有人声的段落——段首前奏、句与句之间的间奏、段尾尾奏——人物嘴巴必须完全闭合，不张嘴、不分唇、不对口型、不哼唱。这条约束**必须写在 `finalPrompt` 的最顶部第一行**并标 `HIGHEST PRIORITY, OVERRIDES EVERYTHING BELOW`，写在末尾压不住模型自发跟唱。原文见 [reference/PROMPT_BLOCKS.md](reference/PROMPT_BLOCKS.md) 块 0。无人声镜头（手部/器乐特写）改用「脸上五官不入画 + 若入画则闭嘴」版本。验收重点抽查段首前奏与间奏位置。
 - **一次反馈 = 一次修改 = 一次生成**；未经用户确认不得自动重试或连续多次生成视频。
 - **不改原工作流模板**，所有改造另存新文件；平台规矩是「缺节点/模型从网上下载」而非改工作流结构。
 - 参考图像素 ≤6 张；本类场景通常 2 人物 + 1 场景 = 3 张。
@@ -133,6 +144,8 @@ She is East Asian. Her face MUST match <Picture 1> EXACTLY in bone structure and
 
 - `reference/WORKFLOW_MODIFICATIONS.md` — 工作流改造逐节点清单与实测前后数据。
 - `reference/PROMPT_BLOCKS.md` — 光线/种族/构图硬约束块原文，按曲风/种族替换模板。
+- `reference/SECTION_TEMPLATES.md` — 前奏/间奏/尾奏/演唱/纯器乐五套提示词模板与常见坑。
+- `scripts/classify_sections.py` — 按歌词时间轴 + 分段切点判定段落类型，输出无人声空隙与模板建议。
 - `templates/make_pad_refs.py` — 参考图 pad 生成脚本。
 - `templates/meilin_spec.template.json` — 单段 spec 模板。
 - `scripts/run_chain_test.py` — AddGuide 续接提交脚本。
