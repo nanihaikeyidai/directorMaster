@@ -1,3 +1,24 @@
+# 2026-12-09 00:00 Asia/Shanghai — vocal-plan 呼吸吸附 CLI + 短人声尾合并
+
+**模块**：MV / 口型流程优化。12/01 已支持 breath-snap，但 `mv-vocal-plan --map` 与 `--hops-json` 同时给出时会丢弃 hops，卡米拉 81.73–139.94s 仍显示硬切；breath-snap 后还会留下约 1s 人声残段，不适合作独立口型任务。本夜修 CLI 入参，并默认合并过短人声尾。无新曲风。
+
+**验收标准**：见 docs/superpowers/specs/2026-12-09-mv-vocal-breath-snap-cli-design.md（map+hops 启用 breath-snap；默认 minUsableVocalSec=2 合并短人声；仅 map 仍 18 段；库不新增 node:）。
+
+**完成**
+- CLI `mv-vocal-plan`：`--map` 可与 `--hops-json` 同用并传入 hops；新增 `--min-usable-vocal`
+- `lib/mv-vocal-coverage.mjs`：`DEFAULT_MIN_USABLE_VOCAL_SEC` + `absorbShortVocalSegments`；短人声优先并入前一段 vocal
+- 示例 `examples/mv-vocal-breath-snap-camilla-plan.json`（真实 hops：19 段、8 处 breath-snap；81.73 起不再连续 max-duration）
+- 测试 scripts/test-mv-vocal-coverage.mjs 扩展已接入 npm test
+
+**验证**：npm test 全绿（exit 0），含扩展后的 test-mv-vocal-coverage。先写失败测试（缺 DEFAULT_MIN_USABLE_VOCAL_SEC；CLI map+hops 无 breath-snap），再实现后转绿。用卡米拉真实 hops 复跑：81.73–96.25 / 96.25–111 / 111–121 / 121–135.75 等为 breath-snap；原 213.75–214.92 的 1.17s 残段并入前段（该段约 15.92s，略超 15 上限，属短尾合并约定）。
+
+**15s 口型试片**：今晚**跳过**，0 积分消耗，也未在梅林提交生成。
+- 人声门禁：卡米拉源曲 176–186s 摘录仍可通过（10.00s，活跃比 0.425）；近脸可沿用泳装 ref-crop。
+- 云端：只读查询 RunningHub NORMAL 钱包 remainPoint=5.76（remainCoins=0，remainMoney=-0.0130），低于 10s 门槛（预检约 97–103 积分），未上传、未创建任务。
+- 本地：梅林在线，GPU 约 3.5GB / 0%，但 :8188 与 :8191 均 down；本夜不启动 Comfy、不碰 Spark / comfy-kitchen。
+
+**下一晚**：钱包达到门槛后再用 folk-solo v4 跑已验证的 10s 人声窗，并用 `mv-lipsync-finalize --qc` 记录近脸与开口占比；梅林 Comfy 可用时用数字人默认图做本地试片；可选把 char-pack 侧的 mv-song-split / meilin-mv skill 合入本口型栈；open PR 合并卫生仍在。
+
 # 2026-12-08 00:00 Asia/Shanghai — 人声段开口 QC
 
 **模块**：MV / 口型流程优化。伴奏段已能拦住「没人声时嘴巴还在动」，但人声段此前只查近脸覆盖：脸够大、嘴巴几乎一直闭合也会通过。这评不了「有人声演唱但对不上口型」。本夜补上开口门禁。无新曲风。12/07 未留下独立迭代记录，本夜直接基于 12/06 栈顶继续。
