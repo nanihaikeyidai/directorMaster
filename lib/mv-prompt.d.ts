@@ -29,6 +29,11 @@ export type BandMvVocalTiming = {
   relativeStart: number | null;
 };
 
+export const SILENT_PASSAGE_CLOSED_MOUTH_TOP: string;
+export const NO_FACE_CLOSED_MOUTH_TOP: string;
+/** Prepend block 0 (silent-passage closed mouth) before subject_definitions. instrumental/pre_vocal → no-face variant. Idempotent. */
+export function prependSilentPassageClosedMouth(prompt: string, vocalMode?: string): string;
+
 export function getSegmentVocalTiming(
   segment: BandMvSegment,
   note?: BandMvNote,

@@ -1,11 +1,12 @@
-## 当前最高优先级（2026-12-09）
+## 当前最高优先级（2026-12-10）
 
-已完成：`mv-vocal-plan --map + --hops-json` 启用 breath-snap；默认合并 <2s 人声残段；卡米拉真实 hops 规划见 `examples/mv-vocal-breath-snap-camilla-plan.json`。
+已完成：meilin-mv skill 的块 0「前奏/间奏/尾奏闭嘴」置顶接入 7 个 MV 提示词模板输出第一行（`prependSilentPassageClosedMouth`）。
 
 下一优先：
 1. 口型试片（云端需 remainPoint ≥ 约 97–103；本地可用数字人默认图，须有人声段 + 近脸参考；梅林需 Comfy :8188 可用且不破坏 Spark）。
-2. 可选把 `feature/mv-character-pack-ui` 上的 mv-song-split / meilin-mv skill 合入口型栈。
-3. open PR 合并卫生（11/15 起多为 compare 链接）。
+2. 近脸帧人脸/嘴部定位：现像素开口估计对卡米拉像素幻想 176–186s 近脸试片几乎全部 unknown（肤色块连到胸口、吉他块抢最大块、嘴内偏亮）。
+3. 合入旁支 `feature/mv-character-pack-ui` 的 mv-song-split。
+4. open PR 合并卫生（11/15 起多为 compare 链接）。
 
 # 迭代计划
 
@@ -111,7 +112,8 @@
 - [x] 2026-12-06 封装原曲后自动接抽帧 QC（`planLipsyncFinalizeQc` + CLI `mv-lipsync-finalize --qc` + 单段官方导出；QC 失败默认否决但保留 mux）
 - [x] 2026-12-08 人声段开口 QC（openMouthRatio 默认门槛 0.2 + CLOSED_MOUTH_ON_VOCAL；CLI --min-open-ratio；透传到 finalize --qc）
 - [x] 2026-12-09 vocal-plan map+hops 启用 breath-snap + 短人声尾合并（DEFAULT_MIN_USABLE_VOCAL_SEC=2；示例 examples/mv-vocal-breath-snap-camilla-plan.json）
-- [ ] 下一晚：余额若仍低于门槛则补积分后再用 folk-solo v4 跑已验证的 10s 人声窗，并用 `mv-lipsync-finalize --qc` 记录近脸与开口占比；梅林 Comfy 可用时本地数字人试片；可选合入 mv-song-split；open PR 合并卫生
+- [x] 2026-12-10 无人声段闭嘴约束置顶（meilin-mv 块 0 接入 7 个模板输出第一行；`prependSilentPassageClosedMouth`）
+- [ ] 下一晚：合入旁支 mv-song-split；改进近脸帧人脸/嘴部定位；余额或梅林可用时跑试片；open PR 合并卫生
 
 
 ## 管理方式
@@ -133,4 +135,5 @@
 - [x] 2026-12-06 封装原曲后自动接抽帧 QC（`planLipsyncFinalizeQc` + CLI `mv-lipsync-finalize --qc` + 单段官方导出；QC 失败默认否决但保留 mux）
 - [x] 2026-12-08 人声段开口 QC（openMouthRatio 默认门槛 0.2 + CLOSED_MOUTH_ON_VOCAL；CLI --min-open-ratio；透传到 finalize --qc）
 - [x] 2026-12-09 vocal-plan map+hops 启用 breath-snap + 短人声尾合并（DEFAULT_MIN_USABLE_VOCAL_SEC=2；示例 examples/mv-vocal-breath-snap-camilla-plan.json）
-- [ ] 下一晚：余额若仍低于门槛则补积分后再用 folk-solo v4 跑已验证的 10s 人声窗，并用 `mv-lipsync-finalize --qc` 记录近脸与开口占比；梅林 Comfy 可用时本地数字人试片；可选合入 mv-song-split；open PR 合并卫生
+- [x] 2026-12-10 无人声段闭嘴约束置顶（meilin-mv 块 0 接入 7 个模板输出第一行；`prependSilentPassageClosedMouth`）
+- [ ] 下一晚：合入旁支 mv-song-split；改进近脸帧人脸/嘴部定位；余额或梅林可用时跑试片；open PR 合并卫生

@@ -1,3 +1,27 @@
+# 2026-12-10 00:00 Asia/Shanghai — 无人声段闭嘴约束置顶（块 0）
+
+**模块**：MV / 口型流程优化。11/28 用户审片指出无人声时嘴巴还在动。口型栈已能按人声/伴奏切段、在提示词中段写闭口句、并在成片做闭口 QC；但旁支 meilin-mv skill 的实测结论是：闭口约束不放在提示词第一行就压不住模型在前奏/间奏/尾奏自发跟唱。本夜把该「块 0」接进全部注册模板的输出顶部。无新曲风。
+
+**验收标准**：见 docs/superpowers/specs/2026-12-10-mv-silent-closed-mouth-top-design.md（7 个模板 instrumental 段以无人脸闭嘴块开头、vocal 段以演唱安全闭嘴块开头；块只出现一次；H3 六段顺序不变；pre_vocal 用无人脸块；幂等；库不引入 node:）。
+
+**完成**
+- lib/mv-prompt.mjs：新增 `SILENT_PASSAGE_CLOSED_MOUTH_TOP`、`NO_FACE_CLOSED_MOUTH_TOP`、`prependSilentPassageClosedMouth(prompt, vocalMode)`
+- 7 个 build 函数（band / folk-solo / folk-duo / piano-ballad / rock-solo / dance-edm / rap-hiphop）返回前统一置顶块 0，位于 `subject_definitions:` 之前；mv-cut CLI 与 MV 页都经这些函数
+- 代词改为中性「the lead vocalist」
+- 测试 scripts/test-mv-silent-closed-mouth-top.mjs 接入 npm test
+- d.ts 补导出
+
+**验证**：npm test 全绿（exit 0），含新增 test-mv-silent-closed-mouth-top。抽查 folk-solo 前奏段：首行 `INTRO / INTERLUDE / OUTRO — NO FACE AND MOUTH COMPLETELY CLOSED (HIGHEST PRIORITY, OVERRIDES EVERYTHING BELOW):`，其后才是 `subject_definitions:`。
+
+**顺带排查（未改代码）**：成片抽帧开口估计在卡米拉像素幻想 176–186s 两条近脸试片（11/24、11/26）上几乎全部 `known=false`。原因有二：① 近脸时肤色块从头顶连到胸口/肩，`refineHeadBox` 的「头宽 > 0.7 倍块宽」与「头框过扁」规则直接判无人脸；② 中景里吉他/手臂肤色块比脸更大，最大块不是脸。即便改用靠上的肤色块并按「头高≈1.35×块宽」截取，嘴部张口处是偏亮的红褐色/牙齿，暗腔阈值也判成闭口。结论：现有像素开口估计不能用来评这两条近脸试片的口型；口型对齐 QC 需要更可靠的嘴部定位，列入后续。
+
+**15s 口型试片**：今晚**跳过**，0 积分消耗，也未在梅林提交生成。
+- 人声门禁：已验证的卡米拉源曲 176–186s 摘录仍可用（vocal-map：176.57–179.5s、180.04–181.9s 为人声，181.9–185.12s 为无人声空隙）。
+- 云端：本夜 00:16（Asia/Shanghai）只读查询 RunningHub NORMAL 钱包 remainPoint=5.76（remainCoins=0，remainMoney=-0.0130），与 12/04–12/09 一致，低于 10s 门槛约 103 积分，未上传、未创建任务。
+- 本地：梅林本机 disconnected，未启动 ComfyUI、未碰 Spark / comfy-kitchen。
+
+**下一晚**：把旁支 `feature/mv-character-pack-ui` 的 `mv-song-split`（Confucius4-R2T2 分句）合入口型栈（cherry-pick 仅 cli 帮助文本与 package.json 冲突）；改进近脸帧的人脸/嘴部定位（按靠上肤色块选脸、嘴部不只靠暗腔）；钱包达到门槛或梅林 Comfy 可用时再跑 10s 人声窗试片并用 `mv-lipsync-finalize --qc`；open PR 合并卫生。
+
 # 2026-12-09 00:00 Asia/Shanghai — vocal-plan 呼吸吸附 CLI + 短人声尾合并
 
 **模块**：MV / 口型流程优化。12/01 已支持 breath-snap，但 `mv-vocal-plan --map` 与 `--hops-json` 同时给出时会丢弃 hops，卡米拉 81.73–139.94s 仍显示硬切；breath-snap 后还会留下约 1s 人声残段，不适合作独立口型任务。本夜修 CLI 入参，并默认合并过短人声尾。无新曲风。
