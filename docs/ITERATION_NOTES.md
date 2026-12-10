@@ -1,3 +1,41 @@
+# 2026-12-11 00:00 Asia/Shanghai — 近脸/中景帧人脸与嘴部定位（口型 QC 像素估计回退）
+
+**模块**：MV / 口型流程优化。12/10 排查发现成片抽帧开口估计（`estimateMouthFromRgba`）在卡米拉像素幻想 176–186s 两条近脸试片（11/24、11/26）上几乎全部 `known=false`，口型 QC 评不了这些帧。本夜在原路径返回 unknown 时增加「靠上肤色块 + 双眼锚点」回退。无新曲风。
+
+**验收标准**：见 docs/superpowers/specs/2026-12-11-mv-lipsync-qc-closeup-mouth-design.md（合成近脸连胸口 → known；合成中景下方大肤色块 + 上方小脸 → 选上方脸；口腔为偏亮粉红/牙齿的张嘴 → known 且开口 ratio > 0.25；既有测试含「躯干/吉他特写有音孔、无人头 → unknown」全部通过；真实帧有可见脸的大多数变 known；SelfLift 12/01 前奏 0–7.010s 仍 3/3 闭口通过；npm test 全绿；库不引入 node:）。
+
+**完成**
+- lib/mv-lipsync-qc-estimate.mjs：新增回退 `estimateCloseupMouthFallback`，仅在原路径两个 unknown 出口调用：
+  - `collectSkinBlobs` 肤色连通块全集 → `uppermostHeadBox` 取靠上显著块（≥ 最大块 15%）并用上部带外沿列定头宽，头高 = 1.35 × 头宽（导出 `CLOSEUP_HEAD_HEIGHT_PER_WIDTH`）
+  - `horizontalDarkFeatures` 横向暗特征 → `findEyePair` 双眼锚点（sep/头宽 0.3–0.85、眼线/头高 0.08–0.55、中点 30–70%）；无合格双眼对仍 unknown，保护吉他特写/无人头躯干
+  - `measureEyeAnchoredMouth` 双眼定位嘴部窗口，逐列统计口腔内部段（暗腔、比上下皮肤更暗的红褐口腔、亮低饱和牙齿），前 35% 列均值 = 口腔厚度；ratio = 厚度 / (0.16 × 双眼间距)，≤ 0.25 闭口
+  - 回退结果 `signals.faceSource = 'closeup-eye-pair'`，附 eyePair / mouthWindow / cavityHeight
+- lib/mv-lipsync-qc-estimate.d.ts：补导出常量
+- 测试 scripts/test-mv-lipsync-qc-estimate.mjs 新增 2 组（近脸连胸口 闭口/粉红牙齿张嘴；中景上方小脸）
+- 设计 docs/superpowers/specs/2026-12-11-mv-lipsync-qc-closeup-mouth-design.md、计划 docs/superpowers/plans/2026-12-11-mv-lipsync-qc-closeup-mouth.md
+
+**验证**：
+- TDD：新增合成测试在基线 afc95c1 上失败（「close-up connected to chest should be known: 未找到可用的人脸」），实现后通过。
+- npm test 全绿（exit 0），含新增测试与既有吉他/躯干特写 unknown。
+- 真实帧（extractVideoRgbaFrames 抽帧）前后对比：
+
+| 片段 | fps | 前 总/known/open/closed | 后 总/known/open/closed |
+| --- | --- | --- | --- |
+| 11/24 像素幻想 176–186s | 1 | 10 / 0 / 0 / 0 | 10 / 8 / 8 / 0 |
+| 11/26 像素幻想 176–186s | 1 | 10 / 0 / 0 / 0 | 10 / 9 / 9 / 0 |
+| 11/24 像素幻想 176–186s | 2 | 20 / 3 / 2 / 1 | 20 / 20 / 16 / 4 |
+| 11/26 像素幻想 176–186s | 2 | 20 / 0 / 0 / 0 | 20 / 18 / 16 / 2 |
+| SelfLift 18 段前奏 0–7.010s | 1 | 7 / 3 / 0 / 3（plan ok，3/3 闭口） | 7 / 3 / 0 / 3（plan ok，3/3 闭口，逐帧一致） |
+
+  对照目视：两条试片 2 fps 共 40 帧均有可见脸，多数在张嘴唱。known 达到大多数目标（2 fps 38/40）。
+- 局限：① 开/闭口判定偏保守：2 fps 中 11/24 #2、#3（ratio 0.233 / 0.224）、#9（0.013），11/26 #2、#3（0.225 / 0.222）判闭口，目视多为张口或微张；② 基线遗留：11/24 2 fps #0 原路径框在吉他/腿上判闭口，#14、#15 原路径框在左眼/头发附近，回退未触碰（原路径已知帧不改）；③ 近脸回退头框高 = 1.35 × 头宽，会延伸到胸口，近脸占比（faceHeightRatio ≥ 0.25）判断可能偏大；④ 11/26 2 fps #4、#5 找不到合格双眼对仍 unknown。
+
+**15s 口型试片**：今晚**跳过**，0 积分消耗，也未在梅林提交生成。
+- 云端：本夜约 00:10（Asia/Shanghai）只读查询 RunningHub 钱包 remainPoint=5.76（remainCoins=0，remainMoney=-0.0130），远低于 10s 门槛约 97–103 积分，未上传、未创建任务。
+- 本地：梅林在线，ComfyUI 127.0.0.1:8188 在监听（python pid 31672），但启动参数带 `--disable-all-custom-nodes`，VRGDG Audio Drive 数字人节点不可用；队列为空；显存约 8.8/16.4 GB；8191 未监听。按用户规则不重启 ComfyUI、不碰 Spark / comfy-kitchen，因此本地也未试片。
+
+**下一晚**：用双眼间距标定开/闭口阈值或嘴部窗口，修正近脸微张被判闭口的帧；原路径误框吉他/头发的已知帧可考虑回退交叉校验；合入旁支 `feature/mv-character-pack-ui` 的 mv-song-split；钱包达到门槛或梅林 Comfy（含自定义节点）可用时再跑 10s 人声窗试片并用 `mv-lipsync-finalize --qc`；open PR 合并卫生。
+
 # 2026-12-10 00:00 Asia/Shanghai — 无人声段闭嘴约束置顶（块 0）
 
 **模块**：MV / 口型流程优化。11/28 用户审片指出无人声时嘴巴还在动。口型栈已能按人声/伴奏切段、在提示词中段写闭口句、并在成片做闭口 QC；但旁支 meilin-mv skill 的实测结论是：闭口约束不放在提示词第一行就压不住模型在前奏/间奏/尾奏自发跟唱。本夜把该「块 0」接进全部注册模板的输出顶部。无新曲风。
