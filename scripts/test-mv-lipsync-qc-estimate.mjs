@@ -271,4 +271,56 @@ assert.equal(DEFAULT_LIPSYNC_QC_MOUTH_OPEN_RATIO_MAX, 0.25);
   assert.ok(estimated.faceHeightRatio < 0.4, 'faceHeightRatio=' + estimated.faceHeightRatio);
 }
 
+
+// --- 2026-12-11 close-up fallback: face skin connected to chest/shoulders is known ---
+const EYE = [25, 18, 16];
+const PINK_MOUTH = [225, 120, 130];
+const TEETH = [240, 236, 230];
+
+function closeupConnectedToChest(mouthRgb, mouthHeight) {
+  const img = makeImage(480, 276, SKY);
+  fillRect(img, 110, 10, 260, 266, SKIN); // face continues down into chest
+  fillRect(img, 40, 210, 400, 66, SKIN); // shoulders
+  fillRect(img, 175, 60, 40, 12, EYE);
+  fillRect(img, 265, 60, 40, 12, EYE);
+  if (mouthHeight > 0) {
+    fillRect(img, 205, 150, 70, mouthHeight, mouthRgb);
+    // bright teeth strip inside the upper part of the opening
+    if (mouthRgb === PINK_MOUTH && mouthHeight >= 8) fillRect(img, 215, 152, 50, 4, TEETH);
+  }
+  return img;
+}
+
+{
+  const closed = estimateMouthFromRgba(closeupConnectedToChest(PINK_MOUTH, 0));
+  assert.equal(closed.known, true, 'close-up connected to chest should be known: ' + closed.reason);
+  assert.equal(closed.mouthClosed, true, 'close-up without mouth opening should be closed, ratio=' + closed.mouthOpenRatio);
+  assert.equal(closed.signals.faceSource, 'closeup-eye-pair');
+
+  const pink = estimateMouthFromRgba(closeupConnectedToChest(PINK_MOUTH, 18));
+  assert.equal(pink.known, true, pink.reason);
+  assert.ok(pink.mouthOpenRatio > DEFAULT_LIPSYNC_QC_MOUTH_OPEN_RATIO_MAX, 'bright pink/teeth open mouth ratio=' + pink.mouthOpenRatio);
+  assert.equal(pink.mouthOpen, true);
+}
+
+// --- 2026-12-11 close-up fallback: medium shot, larger lower skin blob + smaller upper face -> picks the face ---
+{
+  const img = makeImage(480, 276, SKY);
+  fillRect(img, 215, 30, 60, 80, SKIN); // upper small face
+  fillRect(img, 228, 44, 12, 4, EYE);
+  fillRect(img, 252, 44, 12, 4, EYE);
+  fillRect(img, 236, 70, 20, 6, PINK_MOUTH); // open mouth, bright pink interior
+  fillRect(img, 20, 150, 220, 126, SKIN); // lower, larger arm / guitar skin blob
+  const estimated = estimateMouthFromRgba(img);
+  assert.equal(estimated.known, true, 'medium shot should be known: ' + estimated.reason);
+  assert.ok(estimated.faceBox, 'faceBox missing');
+  assert.ok(estimated.faceBox.y <= 40, 'faceBox should start at the upper face, y=' + estimated.faceBox.y);
+  assert.ok(
+    estimated.faceBox.y + estimated.faceBox.height <= 150,
+    'faceBox should not extend into the lower skin blob, bottom=' + (estimated.faceBox.y + estimated.faceBox.height),
+  );
+  assert.ok(estimated.faceBox.x >= 200 && estimated.faceBox.x <= 230, 'faceBox x=' + estimated.faceBox.x);
+  assert.equal(estimated.mouthOpen, true, 'medium open mouth ratio=' + estimated.mouthOpenRatio);
+}
+
 console.log('ok');

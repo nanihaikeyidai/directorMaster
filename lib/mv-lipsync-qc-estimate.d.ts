@@ -1,5 +1,6 @@
 export const MOUTH_FULL_OPEN_FACE_RATIO: number;
 export const MIN_FACE_HEIGHT_PX: number;
+export const CLOSEUP_HEAD_HEIGHT_PER_WIDTH: number;
 
 export type MouthEstimateInput = {
   width?: number;
