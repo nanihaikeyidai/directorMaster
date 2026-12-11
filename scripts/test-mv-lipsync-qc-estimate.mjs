@@ -323,4 +323,42 @@ function closeupConnectedToChest(mouthRgb, mouthHeight) {
   assert.equal(estimated.mouthOpen, true, 'medium open mouth ratio=' + estimated.mouthOpenRatio);
 }
 
+// --- 2026-12-12 close-up fallback calibration: slightly open / laterally shifted mouths ---
+const LIP = [150, 70, 70];
+
+function closeupMouth({ mouthX = 205, interiorH = 0, lipLineH = 0 } = {}) {
+  const img = makeImage(480, 276, SKY);
+  fillRect(img, 110, 10, 260, 266, SKIN); // face continues down into chest
+  fillRect(img, 40, 210, 400, 66, SKIN); // shoulders
+  fillRect(img, 175, 60, 40, 12, EYE);
+  fillRect(img, 265, 60, 40, 12, EYE);
+  if (lipLineH > 0) fillRect(img, mouthX, 150, 70, lipLineH, LIP);
+  if (interiorH > 0) {
+    fillRect(img, mouthX, 146, 70, 4, LIP); // upper lip
+    fillRect(img, mouthX, 150, 70, interiorH, TEETH); // visible upper teeth = slightly open
+    fillRect(img, mouthX, 150 + interiorH, 70, 5, LIP); // lower lip
+  }
+  return img;
+}
+
+{
+  const slight = estimateMouthFromRgba(closeupMouth({ interiorH: 3 }));
+  assert.equal(slight.known, true, slight.reason);
+  assert.equal(slight.signals.faceSource, 'closeup-eye-pair');
+  assert.equal(slight.mouthOpen, true, 'close-up slightly open mouth (thin teeth band across the lips) should be open, ratio=' + slight.mouthOpenRatio);
+  assert.ok(slight.mouthOpenRatio > DEFAULT_LIPSYNC_QC_MOUTH_OPEN_RATIO_MAX, 'slightly open ratio should exceed 0.25, got ' + slight.mouthOpenRatio);
+
+  const shut = estimateMouthFromRgba(closeupMouth({}));
+  assert.equal(shut.known, true, shut.reason);
+  assert.equal(shut.mouthClosed, true, 'close-up closed mouth should stay closed, ratio=' + shut.mouthOpenRatio);
+
+  const lipLine = estimateMouthFromRgba(closeupMouth({ lipLineH: 3 }));
+  assert.equal(lipLine.known, true, lipLine.reason);
+  assert.equal(lipLine.mouthClosed, true, 'close-up closed lips with a lip line should stay closed, ratio=' + lipLine.mouthOpenRatio);
+
+  const shifted = estimateMouthFromRgba(closeupMouth({ mouthX: 140, interiorH: 10 }));
+  assert.equal(shifted.known, true, shifted.reason);
+  assert.equal(shifted.mouthOpen, true, 'open mouth shifted sideways out of the centered mouth window should be open, ratio=' + shifted.mouthOpenRatio);
+}
+
 console.log('ok');

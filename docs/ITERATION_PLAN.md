@@ -1,11 +1,11 @@
-## 当前最高优先级（2026-12-11）
+## 当前最高优先级（2026-12-12）
 
-已完成：近脸/中景帧人脸/嘴部定位——`estimateMouthFromRgba` 原路径 unknown 时走「靠上肤色块 + 双眼锚点 + 口腔内部（暗腔/红褐/牙齿）」回退。卡米拉像素幻想 176–186s 近脸试片 2 fps 抽帧 known：11/24 3/20 → 20/20，11/26 0/20 → 18/20；SelfLift 12/01 前奏仍 3/3 闭口通过。
+已完成：近脸回退开/闭口判定校准——仅回退路径（双眼锚点）增加「微张宽度」判据（段长 ≥ 2 px 的最长连续列数 / 眼距 ≥ 0.05 → 开口）与「中心窗口近空时横向滑动搜索」，并以眼睛形状校验（眼部特征高度 ≤ 0.35 × 眼距）排除吉他音孔。共享闭口阈值 0.25 与原路径不变。2 fps：11/24 开口 16/20 → 19/20，11/26 16/18 → 18/18；SelfLift 12/01 前奏仍 3/3 闭口通过。
 
 下一优先：
-1. 开/闭口判定校准：近脸微张帧被判闭口（ratio 0.22 左右），按双眼间距标定阈值/嘴部窗口。
+1. 回退定位偏差：x23 #19 嘴部窗口落在眼/脸颊仍判闭口；threeview 远景帧回退双眼对不在脸上却给出 known。
 2. 原路径已知但误框吉他/腿、左眼/头发的帧：回退交叉校验；回退头框延伸到胸口对近脸占比的影响。
-3. 口型试片（云端需 remainPoint ≥ 约 97–103；本地梅林 Comfy :8188 需启用自定义节点，且不破坏 Spark）。
+3. 口型试片（云端需 remainPoint ≥ 约 97–103；本地梅林不在凌晨生成）。
 4. 合入旁支 `feature/mv-character-pack-ui` 的 mv-song-split。
 5. open PR 合并卫生（11/15 起多为 compare 链接）。
 
@@ -104,6 +104,7 @@
 - [x] 2026-11-25 特写镜头场景锁定（folk-solo/duo v3 + sceneLockText）
 - [x] 2026-11-26 口型预检按实际试片窗口时长计门槛，并写入 11/24 像素幻想 10s / 82.28 观测（15s→155，10s→103）
 - [x] 2026-11-27 禁止凭空生成话筒支架（sceneLockText + folk-solo/duo v4）
+- [x] 2026-12-12 近脸回退开/闭口判定校准（微张宽度 + 偏位横向搜索；`feature/mv-lipsync-qc-mouth-calibration`，base mv-lipsync-qc-closeup-mouth）
 - [x] 2026-11-28 口型试片成片近脸覆盖 QC（`planLipsyncQc` + CLI `mv-lipsync-qc`）
 - [x] 2026-11-29 按人声/伴奏覆盖自动切段 + 无人声闭口笔记（planVocalCoverageSegments + CLI mv-vocal-plan + mv-cut --vocal-map）
 - [x] 2026-12-01 超长人声切段贴近呼吸点（findBreathPoints + cutReason breath-snap；CLI mv-vocal-plan / mv-cut 传入 hops）
